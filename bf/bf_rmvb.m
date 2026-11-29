@@ -159,7 +159,7 @@ else
     beq = [];
 end
 
-% White-noise gain constraints
+% Electrical gain constraints
 if ~isempty(options.G)
 
     assert(isscalar(options.G), 'G must be scalar');
