@@ -1,4 +1,4 @@
-function [W, fval, exitflag] = bf_rmvb(v, R, P, options)
+function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 % Robust minimum variance beamformer design with optional null space,
 % white-noise gain, and channel gain constraints
 
@@ -19,7 +19,7 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P, options)
 %Input
 %v:         [N x 1]     Steering vector for N channels
 %R:         [N X N]     [N x N] Rejection covariance matrix
-%P:         [N x N]     [N x N] Elipsoid covariance matrix
+%P_sqrt:    [N x N]     [N x N] Elipsoid covariance matrix
 
 %options:       struct
 
@@ -49,7 +49,9 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P, options)
 % R = randn(N) + randn(N)*1i; R = R*R';
 % R = R - 0.999 * eigs(R, 1, 'smallestreal') * eye(N);
 % P = randn(N) + randn(N)*1i; P = P*P'; P = 1e-3 * P;
-% [W_rmvb, fval_rmvb, exitflag_rmvb] = bf_rmvb(v, R, P)
+% [V, D] = eig(P); 
+% P_sqrt = V * diag(sqrt(diag(D))) * V';
+% [W_rmvb, fval_rmvb, exitflag_rmvb] = bf_rmvb(v, R, P_sqrt, 'check_constraints', true)
 
 % %Compare with MVDR
 %[W_mvdr, fval_mvdr] = bf_mvdr(v, R)
@@ -68,10 +70,12 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P, options)
 % R = randn(N) + randn(N)*1i; R = R*R';
 % R = R - 0.999 * eigs(R, 1, 'smallestreal') * eye(N);
 % P = randn(N) + randn(N)*1i; P = P*P'; P = 1e-3 * P;
+% [V, D] = eig(P); 
+% P_sqrt = V * diag(sqrt(diag(D))) * V';
 % U = randn(N, N_U) + randn(N, N_U) * 1i;
 % G = 0.4;
 % CG = 0.06 * ones(N, 1);
-% [W_rmvb, fval_rmvb, exitflag_rmvb] = bf_rmvb(v, R, P, 'U', U, 'G', G, 'CG', CG, 'check_constraints', true)
+% [W_rmvb, fval_rmvb, exitflag_rmvb] = bf_rmvb(v, R, P_sqrt, 'U', U, 'G', G, 'CG', CG, 'check_constraints', true)
 
 % test_pri_c = W_rmvb' * v
 % test_u_c = U' * W_rmvb
@@ -81,7 +85,7 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P, options)
 arguments
     v (:,1) double {coder.mustBeComplex} = complex(1);
     R (:,:) double {coder.mustBeComplex} = complex(1);
-    P (:,:) double {coder.mustBeComplex} = complex(1);
+    P_sqrt (:,:) double {coder.mustBeComplex} = complex(1);
 
     options.mode_sqrt (1,:) char {mustBeMember(options.mode_sqrt, {'eig', 'chol'})} = 'eig';
     
@@ -92,7 +96,7 @@ arguments
     options.check_constraints (1,1) logical = false;
 
     options.options_coneprog = optimoptions("coneprog",Display="final", ...
-        MaxIterations=10000, ConstraintTolerance=1e-7, OptimalityTolerance=1e-7);  
+        MaxIterations=10000, ConstraintTolerance=1e-6, OptimalityTolerance=1e-6);  
 end
 
 N = numel(v);
@@ -104,15 +108,17 @@ assert(N == size(R, 1) && N == size(R, 2), 'v and R size mismatch');
 % Pre-compute matrices
 if strcmp(options.mode_sqrt, 'eig')
 
+    % [V, D] = eig(R);
+    % R_sqrt = V * diag(sqrt(diag(D)));   R_sqrt = R_sqrt';
+
+    % Hermitian version
     [V, D] = eig(R);
-    R_sqrt = V * diag(sqrt(diag(D)));   R_sqrt = R_sqrt';
-    [V, D] = eig(P);
-    P_sqrt = V * diag(sqrt(diag(D)));   P_sqrt = P_sqrt';
+    R_sqrt = V * diag(sqrt(diag(D))) * V';
+
 
 elseif strcmp(options.mode_sqrt, 'chol')
 
     R_sqrt = chol(R);
-    P_sqrt = chol(P);
 
 else
     error('Unsupported mode_sqrt');
@@ -208,7 +214,7 @@ if exitflag == 1
     
         tol = 1e-6;
         
-        pass_pri_c = real(W' * v) - sqrt(real(W'*P*W)) >= 1 - tol    
+        pass_pri_c = real(W' * v) - norm(P_sqrt * W) >= 1 - tol    
         if ~isempty(options.U)
             pass_null_c = all(abs(options.U' * W) <= tol)
         end
