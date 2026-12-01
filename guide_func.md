@@ -126,8 +126,9 @@ and is vectorized in the same format as the complex case. In such instances, the
 | File | Description |
 | :--- | :--- | 
 |[sh_grd_fib.m](sh/sh_grd_fib.m)| Spherical Fibonacci points |
+|[sh_grd_fib_cap.m](sh/sh_grd_fib_cap.m)| Spherical Fibonacci points restricted to spherical caps|
 |[sh_grd_plat.m](sh/sh_grd_plat.m)| Platonic solid vertex points |
-|[sh_grd_caps.m](sh/sh_grd_caps.m)| Uniform points along co-latitude and azimuth (polar concentrated)|
+|[sh_grd_caps.m](sh/sh_grd_caps.m)| Uniform points along co-latitude and azimuth with concentrations near polar caps|
 |[sh_grd_rand.m](sh/sh_grd_rand.m) | Uniform random spherical coordinates |
 |[sh_grd_cea.m](sh/sh_grd_cea.m) | Loudspeaker measurement window coordinates for CEA-2034-A  standard |
 

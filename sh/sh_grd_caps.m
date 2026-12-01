@@ -1,5 +1,6 @@
 function [theta, phi, v] = sh_grd_caps(N_theta, N_phi, options)
 %Generate spherical coordinate grid over uniform co-latitude and azimuth
+%with concentration at caps near poles
 
 %Author: Yuancheng Luo, 2026
 
@@ -81,5 +82,5 @@ end
 
 % Plotting
 if options.enable_disp && coder.target("MATLAB")
-    sc_plt(theta, phi, ones(N, 1));
+    sc_plt(theta, phi, ones(N, 1), 'title_name', ['Sphrical Grid Caps: ', options.axis]);
 end
