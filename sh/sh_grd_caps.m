@@ -10,16 +10,16 @@ function [theta, phi, v] = sh_grd_caps(N_theta, N_phi, options)
 %N_phi:         Number of uniform points along azimuth
 
 %options:               Struct
-%options.inc_poles:     Logical, if true, include co-latitude poles
+%options.inc_poles:     Logical, if true, add additional co-latitude poles
 %options.axis:          String, rotate coordinates onto axis {'z', 'y', 'x'}
 %options.enable_disp:   Logical, if true, plot spherical coordinates
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
-%theta:         [N  x 1]  Co-latitude [0, pi]
-%phi:           [N  x 1]  Azimuth [0, 2 * pi)
+%theta:         [N x 1] or [N+2 x 1] (inc_poles) Co-latitude [0, pi]
+%phi:           [N x 1] or [N+2 x 1] (inc_poles) Azimuth [0, 2 * pi)
 
-%v:             [N x 3]  Cartesian coordinates, unit norm
+%v:             [N x 3] of [N+2 x 3] (inc_poles) Cartesian coordinates, unit norm
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Sample usage: Generate and plot points
