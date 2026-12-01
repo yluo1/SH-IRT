@@ -80,6 +80,6 @@ if nargout > 2
 end
 
 % Plotting
-if options.enable_disp
+if options.enable_disp && coder.target("MATLAB")
     sc_plt(theta, phi, ones(N, 1));
 end

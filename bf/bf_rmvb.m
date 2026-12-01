@@ -1,6 +1,6 @@
 function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 % Robust minimum variance beamformer design with optional null space,
-% white-noise gain, and channel gain constraints
+% electrical gain, and channel gain constraints
 
 % min_{W, lambda} W'*R*W   s.t. 
 % Re(W'*v) - ||P^(1/2) * W|| >= 1,
@@ -139,7 +139,7 @@ dsoc = [zeros(2 * N, 1); 1];
 gamma = 0;
 socConstraints(1) = secondordercone(Asoc,bsoc,dsoc,gamma);
 
-% Steering vector and robustness constraints
+% Steering vector and robustness (ellipsoid) constraints
 Asoc = [ P_sqrt_re_im, zeros(2 * N, 1) ];
 bsoc = zeros(2 * N, 1);
 dsoc = [real(v); imag(v); 0];
@@ -197,12 +197,17 @@ if ~isempty(options.CG)
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Jointly test for feasibilty and minimize slack added to constraints
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% TBD
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Solve
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 f = [zeros(2 * N, 1); 1];
 lb = [-inf(2 * N, 1); 0]; % Lower bound
 
-[W_aug, ~, exitflag] = coneprog(f, socConstraints, [], [], Aeq, beq, lb, [], options.options_coneprog);
+[W_aug, ~, exitflag, output] = coneprog(f, socConstraints, [], [], Aeq, beq, lb, [], options.options_coneprog);
 
 if exitflag == 1
 
