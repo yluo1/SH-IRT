@@ -1,5 +1,5 @@
 function [theta, phi, v] = sh_grd_fib_cap(N, theta_steer, phi_steer, psi_cap, options)
-%Generate Fibonacci cap over sphere points (~uniform spaced over spherical cap)
+%Generate Fibonacci points over spherical cap (~uniform spaced on unit sphere)
 
 %Author: Yuancheng Luo, 2026
 
@@ -11,7 +11,7 @@ function [theta, phi, v] = sh_grd_fib_cap(N, theta_steer, phi_steer, psi_cap, op
 %psi_cap:       Spherical cap's angular radius [0, pi]
 
 %options:                   struct
-%options.inc_cap_pole:      Logical, if true, include pole at cap
+%options.inc_cap_pole:      Logical, if true, shift cap to include pole at cap
 %options.enable_disp:       Logical, if true, plot spherical coordinates
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -45,14 +45,19 @@ assert(psi_cap <= pi, 'psi_cap must be between [0, pi]');
 
 golden_ratio = (1 + sqrt(5)) / 2;   
 
-n = (0:(N - 1))';
-theta = acos(1 - (1 - cos(psi_cap)) * (n + 0.5) / N); % Avoids concentration of points at poles
-phi = mod(2 * pi * n / golden_ratio, 2 * pi);
-
-% Include cap center
+% Include cap centers
 if options.inc_cap_pole
-    theta = [theta; 0];
-    phi   = [phi; 0];
+
+    n = (0:(N - 1))';
+    theta = acos(1 - (1 - cos(psi_cap)) * n / (N - 1) ); % Avoids concentration of points at poles
+    phi = mod(2 * pi * n / golden_ratio, 2 * pi);
+
+else
+
+    n = (0:(N - 1))';
+    theta = acos(1 - (1 - cos(psi_cap)) * (n + 0.5) / N); % Avoids concentration of points at poles
+    phi = mod(2 * pi * n / golden_ratio, 2 * pi);
+
 end
 
 % Rotate 
