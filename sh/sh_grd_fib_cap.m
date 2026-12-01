@@ -10,6 +10,10 @@ function [theta, phi, v] = sh_grd_fib_cap(N, theta_steer, phi_steer, psi_cap, op
 %phi_steer:     Azimuth [0, 2 * pi) steering direction
 %psi_cap:       Spherical cap's angular radius [0, pi]
 
+%options:                   struct
+%options.inc_cap_pole:      Logical, if true, include pole at cap
+%options.enable_disp:       Logical, if true, plot spherical coordinates
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
 %theta:         [N x 1]  Co-latitude [0, pi]
@@ -32,6 +36,8 @@ arguments
     theta_steer (1,1) double = 0;
     phi_steer (1,1) double = 0;
     psi_cap (1,1) double {mustBeNonnegative} = deg2rad(30);
+
+    options.inc_cap_pole (1,1) logical = false;
     options.enable_disp (1,1) logical = false;
 end
 
@@ -43,6 +49,12 @@ n = (0:(N - 1))';
 theta = acos(1 - (1 - cos(psi_cap)) * (n + 0.5) / N); % Avoids concentration of points at poles
 phi = mod(2 * pi * n / golden_ratio, 2 * pi);
 
+% Include cap center
+if options.inc_cap_pole
+    theta = [theta; 0];
+    phi   = [phi; 0];
+end
+
 % Rotate 
 R = rotz(rad2deg(phi_steer)) * roty(rad2deg(theta_steer));
 [x, y, z] = sph2cart(phi, pi/2 - theta, ones(size(theta)));    
@@ -50,7 +62,6 @@ v = [x, y, z] * R';
 [az, elev] = cart2sph(v(:, 1), v(:, 2), v(:, 3));
 phi = az;
 theta = pi/2 - elev;
-
 
 % Plotting
 if options.enable_disp && coder.target("MATLAB")
