@@ -1,5 +1,5 @@
 function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
-% Robust minimum variance beamformer design with optional null space,
+% Robust minimum variance beamformer design with optional null space, open hull,
 % electrical gain, and channel gain constraints
 
 % min_{W, lambda} W'*R*W   s.t. 
@@ -10,6 +10,7 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 
 % Optional constraints:
 % Null space:           U'*W = 0
+% Open hull:            Re( W'*H(:,n) ) >= 1
 % Electrical gain:      W'*W <= G
 % Channel gains:        |W(n)|^2 <= CG(n)
 
@@ -23,7 +24,9 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 
 %options:       struct
 
-%options.U:     Empty or [N x N_U]  Null space vectors
+%options.U:     [] or [N x N_U]  Null space vectors
+%               Disable constraints if empty
+%options.H:     [] or [N x N_H]  Open hull constraints
 %               Disable constraints if empty
 %options.G:     [], scalar, Maximum electrical gain
 %               Disable constraints if empty
@@ -61,7 +64,7 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 % W_mvdr' * v
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%Sample usage:  Test RMVB optional constraints
+%Sample usage:  Test RMVB optional constraints (CG, G)
 
 %rng(235);
 %N = 6;
@@ -82,6 +85,22 @@ function [W, fval, exitflag] = bf_rmvb(v, R, P_sqrt, options)
 % test_g_c = W_rmvb' * W_rmvb
 % test_cg_c = abs(W_rmvb).^2
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Sample usage:  Test RMVB optional constraints (H)
+%rng(235);
+%N = 6;
+%N_H = 2;
+%v = rand(N, 1) + randn(N, 1) * 1i;
+% R = randn(N) + randn(N)*1i; R = R*R';
+% R = R - 0.999 * eigs(R, 1, 'smallestreal') * eye(N);
+% P = randn(N) + randn(N)*1i; P = P*P'; P = 1e-3 * P;
+% [V, D] = eig(P); 
+% P_sqrt = V * diag(sqrt(diag(D))) * V';
+% H = randn(N, N_H) + randn(N, N_H) * 1i;
+% [W_rmvb, fval_rmvb, exitflag_rmvb] = bf_rmvb(v, R, P_sqrt, 'H', H, 'check_constraints', true)
+
+
+
 arguments
     v (:,1) double {coder.mustBeComplex} = complex(1);
     R (:,:) double {coder.mustBeComplex} = complex(1);
@@ -90,6 +109,7 @@ arguments
     options.mode_sqrt (1,:) char {mustBeMember(options.mode_sqrt, {'eig', 'chol'})} = 'eig';
     
     options.U (:,:) double {coder.mustBeComplex} = [];
+    options.H (:,:) double = [];
     options.G (:,1) double = [];
     options.CG (:,1) double = [];
 
@@ -153,7 +173,7 @@ socConstraints(2) = secondordercone(Asoc,bsoc,dsoc,gamma);
 % Null constraints
 if ~isempty(options.U)
 
-    assert(size(options.U, 1) == N, 'options.U must be size [N x *]');
+    assert(size(options.U, 1) == N, 'options.U must be size [N x N_U]');
     N_U = size(options.U, 2);
 
     U_H = options.U'; % Conjugate transpose
@@ -161,8 +181,28 @@ if ~isempty(options.U)
     beq = zeros(2 * N_U, 1);
 
 else
+
     Aeq = [];
     beq = [];
+
+end
+
+% Open hull constraints: Re( W'*H(:,n) ) =  Re( H'(:,n) * W ) >= 1
+if ~isempty(options.H)
+    
+    assert(size(options.H, 1) == N, 'options.H must be size [N x N_H]');
+    N_H = size(options.H, 2);
+
+    H_T = options.H.'; % Non-conjugate Transpose [N_H x N]
+
+    A = -[[real(H_T), imag(H_T)], zeros(N_H, 1)];
+    b = -ones(N_H, 1);
+    
+else
+
+    A = [];
+    b = [];
+
 end
 
 % Electrical gain constraints
@@ -174,6 +214,7 @@ if ~isempty(options.G)
     dsoc = zeros(2 * N + 1, 1);
     gamma = -sqrt(options.G);
     socConstraints(end+1) = secondordercone(Asoc,bsoc,dsoc,gamma);
+
 end
 
 % Channel gain constraints
@@ -194,6 +235,7 @@ if ~isempty(options.CG)
         end
         socConstraints(end+1) = secondordercone(Asoc,bsoc,dsoc,gamma);
     end
+
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -207,7 +249,7 @@ end
 f = [zeros(2 * N, 1); 1];
 lb = [-inf(2 * N, 1); 0]; % Lower bound
 
-[W_aug, ~, exitflag, output] = coneprog(f, socConstraints, [], [], Aeq, beq, lb, [], options.options_coneprog);
+[W_aug, ~, exitflag, output] = coneprog(f, socConstraints, A, b, Aeq, beq, lb, [], options.options_coneprog);
 
 if exitflag == 1
 
@@ -230,6 +272,10 @@ if exitflag == 1
             pass_CG_c = all( abs(W .* conj(W)) <= options.CG + tol )
         end
     
+        if ~isempty(options.H)
+            pass_hull_c = all(real(W' * options.H) >= 1 - tol)
+        end
+
     end
 
 else 
