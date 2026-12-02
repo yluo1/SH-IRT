@@ -46,8 +46,12 @@ fontsize = 20;
 % mode_list = {'Uniform', 'KernelDensityProjPost', 'KernelDensitySqProj', 'MaxLogLike'};
 % mode_list_name = {'Uniform', 'Projection Kernel', 'Squared Projection Kernel', 'Maximum Log-Likelihood'};
 
-mode_list = {'Uniform', 'KernelDensityProjPost', 'SpectralMaxLogLike', 'MaxLogLike'};
+mode_list = {'Uniform', 'KernelDensityProjPost', 'SpectralMaxLogLikeLin', 'MaxLogLike'};
 mode_list_name = {'Uniform', 'Projection Kernel', 'Maximum Log-Spectral', 'Maximum Log-Likelihood'};
+
+% mode_list = {'SpectralMaxLogLikeSq', 'SpectralMaxLogLikeLin'};
+% mode_list_name = {'Maximum Log-Spectral Sq.', 'Maximum Log-Spectral Lin.'};
+
 
 
 N_modes = numel(mode_list);
@@ -119,8 +123,8 @@ if ~isfolder(out_dir)
     mkdir(out_dir);
 end
 
-exportgraphics(h_cdf, fullfile(out_dir, ['cdf_', mode_list{end}, '.png']));
-
-for i = 1:N_modes
-    exportgraphics(fig_list{i}{1}, fullfile(out_dir, [mode_list{i}, '.png']));
-end
+% exportgraphics(h_cdf, fullfile(out_dir, ['cdf_', mode_list{end}, '.png']));
+% 
+% for i = 1:N_modes
+%     exportgraphics(fig_list{i}{1}, fullfile(out_dir, [mode_list{i}, '.png']));
+% end

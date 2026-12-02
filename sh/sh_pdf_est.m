@@ -26,6 +26,8 @@ function [C, D, loglike] = sh_pdf_est(theta, phi, max_odr, is_real, mode, option
 %                               'KernelDensitySqProj'   Kernel density estimate via sum of SH magnitude squared projection
 %                               'PrincipalAxes'         Eigenvectors weighted by sqrt(eigenvalues)
 %                               'SpectralDecomp'        Spectral decomposition, C is eigenvectors weighted by sqrt(eigenvalues)
+%                               'SpectralMaxLogLikeSq':   Spectral weighting with elipsoid inequality constraints
+%                               'SpectralMaxLogLikeLin':  Spectral weighting with linear equality constraints
 %                               'MaxLogLike'            Maximum log-likelihood
 
 %options:       struct
@@ -95,7 +97,7 @@ arguments
     is_real (1,1) logical = false;
     
     mode (1,:) char {mustBeMember(mode, {'Uniform', 'MaxPow', 'MaxPowCosWt', 'MaxPowUniWt', ...
-        'KernelDensityProjPre', 'KernelDensityProjPost', 'KernelDensitySqProj', 'PrincipalAxes', 'SpectralDecomp', 'SpectralMaxLogLike', 'MaxLogLike'})} = 'MaxLogLike';
+        'KernelDensityProjPre', 'KernelDensityProjPost', 'KernelDensitySqProj', 'PrincipalAxes', 'SpectralDecomp', 'SpectralMaxLogLikeSq', 'SpectralMaxLogLikeLin', 'MaxLogLike'})} = 'MaxLogLike';
 
     options.MaxLogLike_options_fmincon = optimoptions("fmincon", ...
         Algorithm="interior-point", EnableFeasibilityMode=false, ...
@@ -184,7 +186,7 @@ elseif  strcmp(mode, 'SpectralDecomp')
     C = eig_vecs * sqrt(eig_vals);
     C = C / sqrt(sum(sum(conj(C) .* C)));
 
-elseif  strcmp(mode, 'SpectralMaxLogLike')
+elseif  strcmp(mode, 'SpectralMaxLogLikeSq')
     Y = sh_val(max_odr, theta, phi, is_real); %[N x (max_odr + 1)^2]
     [V, D] = eig(Y'*Y);
     
@@ -207,6 +209,30 @@ elseif  strcmp(mode, 'SpectralMaxLogLike')
 
     C = V * diag(w);
     ;
+   
+elseif  strcmp(mode, 'SpectralMaxLogLikeLin')
+    Y = sh_val(max_odr, theta, phi, is_real); %[N x (max_odr + 1)^2]
+    [V, D] = eig(Y'*Y);
+    
+    cvx_clear
+    cvx_begin
+        variable w(N_C, 1)
+        expression x(N, 1)
+
+        for n = 1:N
+            x(n) = trace(w' * diag(V' * (Y(n,:)' * Y(n,:)) * V) );
+        end
+            
+        maximize(sum_log(x))
+
+        subject to
+            sum(w) == 1;
+            w >= 0;
+
+    cvx_end
+
+    C = V * diag(sqrt(w));
+    ;    
 
 elseif strcmp(mode, 'MaxLogLike')
 
