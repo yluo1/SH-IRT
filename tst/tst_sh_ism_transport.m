@@ -22,6 +22,7 @@ end
 
 max_src_odr = 1;
 
+%max_rec_odr = 2;  % msq encodings requires at least 2nd order
 %max_rec_odr = 4;
 max_rec_odr = 8;
 
