@@ -308,8 +308,8 @@ elseif strcmp(mode, 'MaxLogLike')
 
             subject to
                 Q == semidefinite(N_C);
-                trace(Q) <= 1; 
-
+                %trace(Q) <= 1; 
+                trace(Q) == 1; 
         cvx_end
 
         %Check tightness

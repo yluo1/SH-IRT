@@ -114,6 +114,7 @@ and is vectorized in the same format as the complex case. In such instances, the
 | File | Description |
 | :--- | :--- | 
 |[sh_pdf_fit.m](sh/sh_pdf_fit.m) | Density function fitting|
+|[sh_pdf_est.m](sh/sh_pdf_est.m) | Density function estimation|
 |[sh_pdf_dist.m](sh/sh_pdf_dist.m) | Density function distances: Spherical sliced Wasserstein, Kullback-Lieber divergence|
 |[sh_pdf_sample.m](sh/sh_pdf_sample.m) | Sampling spherical coordinates from density|
 |[sh_pdf_scatter.m](sh/sh_pdf_scatter.m) | Transport density function towards uniform density|
