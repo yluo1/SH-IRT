@@ -5,7 +5,7 @@ This open-source library provides tools for modifying, generating, and analyzing
 <img align="right" src="./figs/logo/logo_polar_hplane.png" width="250"/>
 
 * **Operations**:  Rotation, reflection, addition, multiplication, conjugation, magnitude square, convolution, normalization, translation, complex-real conversion
-* **Evaluations**: SH basis, expansion, integral (sum, power), covariance
+* **Evaluations**: SH basis, expansion, derivatives, integral (sum, power), covariance
 * **Fitting**: Least squares (truncated singular value decomposition, Tiknonov regularization, magnitude squared, sum-of-magnitude squared, mix-of-magnitude squared, mixture power), radial basis functions
 * **Encoding**: Projections, radial basis functions, spherical baffled piston
 * **Filtering**: Time / frequency domain LTI convolution, time-varying exponentiating and recursive convolution, Tiknonov least squares FIR fitting, iterative re-weighted least squares IIR fitting
