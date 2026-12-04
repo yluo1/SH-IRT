@@ -12,7 +12,7 @@ function f = sh_dec(C, theta, phi, is_real, mode, center_wavnum)
 
 %is_real:       Logical, if true, evaluate real SH
 
-%mode:          String, decoding method {'eval', 'pinv', 'flt', 'fltss'}
+%mode:          String, decoding method {'eval', 'dtheta', 'dphi', 'pinv', 'flt', 'fltss'}
 %               'eval':     Evaluate spherical harmonic expansion Y(theta, phi) * C 
 %               'dtheta':   Evaluate spherical harmonic expansion derivative w.r.t. theta:  dY(theta, phi)/dtheta * C
 %               'dphi':     Evaluate spherical harmonic expansion derivative w.r.t. phi:    dY(theta, phi)/dphi * C
