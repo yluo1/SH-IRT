@@ -66,8 +66,8 @@ and is vectorized in the same format as the complex case. In such instances, the
 ## SH Evaluations
 | File | Description |
 | :--- | :--- | 
-|[sh_val.m](sh/sh_val.m)| Evaluate SH bases |
-|[sh_dec.m](sh/sh_dec.m)| Evaluate SH expansions |
+|[sh_val.m](sh/sh_val.m)| Evaluate SH bases and derivatives |
+|[sh_dec.m](sh/sh_dec.m)| Evaluate (decode) SH expansions, derivatives, pseudo-inverse, filters |
 |[sh_int.m](sh/sh_int.m) | Compute integral sum or power over spherical coordinates| 
 |[sh_cov.m](sh/sh_cov.m) | Compute spatial covariance w.r.t. density expansion | 
 
