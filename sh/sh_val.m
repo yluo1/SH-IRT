@@ -1,5 +1,6 @@
-function Y = sh_val(max_odr, theta, phi, is_real, mode)
+function [Y, dY_dtheta, dY_dphi] = sh_val(max_odr, theta, phi, is_real, mode)
 %Evaluate spherical harmonic (SH) basis functions at spherical coordinates
+%and optional derivatves w.r.t. theta, phi
 
 %Author: Yuancheng Luo, 2026
 
@@ -20,6 +21,8 @@ function Y = sh_val(max_odr, theta, phi, is_real, mode)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
 %Y:         [N x (max_odr + 1)^2]   SH evaluated at each spherical coordinate
+%dY_dtheta: [N x (max_odr + 1)^2]   Derivative w.r.t. theta
+%dY_dphi:   [N x (max_odr + 1)^2]   Derivative w.r.t. phi
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Code generation
@@ -59,6 +62,23 @@ function Y = sh_val(max_odr, theta, phi, is_real, mode)
 %tic; Y_recur_real_mex   = sh_val_mex(max_odr, theta, phi, true, 'recur'); toc_mex = toc
 %err_real = norm(Y_recur_real_mat - Y_recur_real_mex)
 
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Sample usage: Derivative
+
+% max_odr = 7;
+% rng(6451);
+% N = 200;
+% theta = rand(N, 1) * pi;
+% phi   = rand(N, 1) * 2 * pi;
+
+%tic; [Y_mat, dY_dtheta_mat, dY_dphi_mat]   = sh_val(max_odr, theta, phi, false, 'recur'); toc_matlab = toc
+%tic; [Y_mex, dY_dtheta_mex, dY_dphi_mex]   = sh_val_mex(max_odr, theta, phi, false, 'recur'); toc_mex = toc
+
+%err = norm(Y_mat - Y_mex)
+%err_dtheta = norm(dY_dtheta_mat - dY_dtheta_mex)
+%err_dphi = norm(dY_dphi_mat - dY_dphi_mex)
+
+
 arguments
     max_odr (1,1) double {mustBeNonnegative, mustBeInteger} = 1;
 
@@ -76,6 +96,8 @@ N = numel(theta);
 theta   = theta(:);
 phi     = phi(:);
 
+phi_orig = phi;
+
 %Force domain bounds on co-latitude
 idx_theta_out = mod(theta, 2 * pi) > pi;
 phi(idx_theta_out) = phi(idx_theta_out) + pi;
@@ -87,11 +109,11 @@ phi = mod(phi, 2 * pi);
 Y = complex(zeros(N, (max_odr + 1)^2) );
 
 %Evaluate
-for L = 0:max_odr %Iterate over basis orders
+for L = 0:max_odr % Iterate over degrees
     
-    if strcmp(mode, 'direct') && L <= 3 %Analytic solutions for low orders
+    if strcmp(mode, 'direct') && L <= 3 %Analytic solutions for low degrees
         
-        for M = -L:L %Iterate over degrees
+        for M = -L:L %Iterate over orders
             idx = L^2 + M + L + 1;
             Y(:, idx) = sh_val_direct(L, M, theta, phi, is_real);
         end
@@ -101,7 +123,7 @@ for L = 0:max_odr %Iterate over basis orders
         %Fully normalized associated Legendre removes Condon-Shortley phase  M > 0
         P = asc_legendre(L, cos(theta), 'norm');    
         
-        for M = -L:L %Iterate over degrees per order
+        for M = -L:L % Iterate over orders
             
             M_abs = abs(M);
     
@@ -131,6 +153,40 @@ for L = 0:max_odr %Iterate over basis orders
             Y(:, idx) = c *  (P(M_abs + 1, :).') .* az_comp; %Sample P only at M > 0
         end
     end
+end
+
+if nargout > 1 % Derivative of Y w.r.t. theta
+    
+    dY_dtheta = complex(zeros(N, (max_odr + 1)^2) );
+
+    for L = 0:max_odr % Iterate over degrees
+        for M = -L:(L-1) % Iterate over orders
+
+            idx = L^2 + M + L + 1; %Compute linear index in Y
+            dY_dtheta(:, idx) = M * cot(theta) .* Y(:, idx) ...
+                              + sqrt( (L-M) * (L+M+1) ) * exp(-1i * phi_orig) .* Y(:, idx+1);
+            
+        end
+        % Case: M = L
+        idx = (L + 1)^2; %Compute linear index in Y
+        dY_dtheta(:, idx) = L * cot(theta) .* Y(:, idx);
+    end
+
+end
+
+if nargout > 2 % Derivative of Y w.r.t. phi
+
+    dY_dphi = complex(zeros(N, (max_odr + 1)^2) );
+
+    for L = 0:max_odr % Iterate over degrees
+        for M = -L:L % Iterate over orders
+
+            idx = L^2 + M + L + 1; %Compute linear index in Y
+            dY_dphi(:, idx) = 1i * M * Y(:, idx);
+            
+        end
+    end
+
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

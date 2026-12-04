@@ -14,6 +14,8 @@ function f = sh_dec(C, theta, phi, is_real, mode, center_wavnum)
 
 %mode:          String, decoding method {'eval', 'pinv', 'flt', 'fltss'}
 %               'eval':     Evaluate spherical harmonic expansion Y(theta, phi) * C 
+%               'dtheta':   Evaluate spherical harmonic expansion derivative w.r.t. theta:  dY(theta, phi)/dtheta * C
+%               'dphi':     Evaluate spherical harmonic expansion derivative w.r.t. phi:    dY(theta, phi)/dphi * C
 %               'pinv':     Pseudo-inverse (least-squares equivalent) Y(theta, phi) \ C
 %               'flt':      Recover FIR filters via inverse Fourier transform of spherical harmonic expansion
 %                           of double-sided spectrum over uniform frequencies ifft(Y(theta, phi) * C, [], 2, 'symmetric')
@@ -45,13 +47,16 @@ function f = sh_dec(C, theta, phi, is_real, mode, center_wavnum)
 % theta = rand(N, 1) * pi;
 % phi   = rand(N, 1) * 2 * pi;
 % mode = 'eval';
+% %mode = 'dtheta';
+% %mode = 'dphi';
+% center_wavnum = [];
 
-% tic; f_cpx_mat = sh_dec(C, theta, phi, false, mode); toc_cpx_mat = toc
-% tic; f_cpx_mex = sh_dec_mex(C, theta, phi, false, mode); toc_cpx_mex = toc
+% tic; f_cpx_mat = sh_dec(C, theta, phi, false, mode, center_wavnum); toc_cpx_mat = toc
+% tic; f_cpx_mex = sh_dec_mex(C, theta, phi, false, mode, center_wavnum); toc_cpx_mex = toc
 % err_cpx = norm(f_cpx_mat - f_cpx_mex)
 
-% tic; f_real_mat = sh_dec(real(C), theta, phi, true, mode); toc_real_mat = toc
-% tic; f_real_mex = sh_dec_mex(real(C), theta, phi, true, mode); toc_real_mex = toc
+% tic; f_real_mat = sh_dec(real(C), theta, phi, true, mode, center_wavnum); toc_real_mat = toc
+% tic; f_real_mex = sh_dec_mex(real(C), theta, phi, true, mode, center_wavnum); toc_real_mex = toc
 % err_real = norm(f_real_mat - f_real_mex)
 
 arguments
@@ -62,7 +67,7 @@ arguments
 
     is_real (1,1) logical = false;
 
-    mode (1,:) char {mustBeMember(mode, {'eval', 'pinv', 'flt', 'fltss'})} = 'eval';
+    mode (1,:) char {mustBeMember(mode, {'eval', 'dtheta', 'dphi', 'pinv', 'flt', 'fltss'})} = 'eval';
 
     center_wavnum (:,4) double = [];
 end
@@ -89,6 +94,11 @@ if ~isempty(center_wavnum) % Non-common center-of-expansions
 
 else
     
+    U = [];
+    v = [];
+    d_meters = [];
+    kappa = [];
+
     H_del = complex(ones(N, M));
 
 end
@@ -99,6 +109,55 @@ if strcmp(mode, 'eval')
     f = Y * C;
     if ~isempty(center_wavnum)
         f = f .* H_del;
+    end
+    
+elseif strcmp(mode, 'dtheta')
+    %Evaluate derivative w.r.t. theta at spherical coordinates
+    [Y, dY_dtheta] = sh_val(P, theta, phi, is_real);  %[N x (P + 1)^2] 
+    df_dtheta = dY_dtheta * C;
+
+    if isempty(center_wavnum)
+
+        f = df_dtheta;
+
+    else
+
+        f = Y * C;
+
+        %U = [sin(theta) .* cos(phi), sin(theta) .* sin(phi), cos(theta)];
+        %d_meters = U * v'; 
+        %H_del = exp(1i * bsxfun(@times, d_meters, kappa) ); % [N x M]
+
+        dU_dtheta = [cos(theta) .* cos(phi), cos(theta) .* sin(phi), -sin(theta)]; % [N x 3]
+        d_meters_dtheta =  dU_dtheta * v';
+        dH_del_dtheta = 1i * bsxfun(@times, d_meters_dtheta, kappa) .* H_del; % [N x M]
+
+        f = (df_dtheta .* H_del) + (f .* dH_del_dtheta);
+    end
+
+elseif strcmp(mode, 'dphi')
+    %Evaluate derivative w.r.t. phi at spherical coordinates
+    [Y, ~, dY_dphi] = sh_val(P, theta, phi, is_real);  %[N x (P + 1)^2] 
+    df_dphi = dY_dphi * C;
+
+    if isempty(center_wavnum)
+
+        f = df_dphi;
+
+    else
+
+        f = Y * C;
+
+        %U = [sin(theta) .* cos(phi), sin(theta) .* sin(phi), cos(theta)];
+        %d_meters = U * v'; 
+        %H_del = exp(1i * bsxfun(@times, d_meters, kappa) ); % [N x M]
+
+        dU_dphi = [sin(theta) .* -sin(phi), sin(theta) .* cos(phi), zeros(N, 1)]; % [N x 3]
+        d_meters_dphi =  dU_dphi * v';
+        dH_del_dphi = 1i * bsxfun(@times, d_meters_dphi, kappa) .* H_del; % [N x M]
+
+        f = (df_dphi .* H_del) + (f .* dH_del_dphi);
+
     end
 
 elseif strcmp(mode, 'pinv')
@@ -131,5 +190,4 @@ elseif strcmp(mode, 'fltss')
 else
     error('Unsupported mode');
 end
-
 

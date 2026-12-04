@@ -24,6 +24,8 @@ function h_fig = bf_plt_sh(C_arr, is_real, W, freq, mode, options)
 %options.center:        [] or [N x 3]   Center-of-expansion coordinates xyz per channel 
 %options.wavnum:        [] or [1 x M]   Angular wavenumber kappa (e.g. kappa = 2 * pi * hz / c for propagation velocity c)
 
+%options.mode_bp_eval:  String, beampattern evaluation method {'eval', 'dtheta', 'dphi'}
+
 %options.resolution:    [1 x 2] Number of sampling points for [theta, phi], must be positive integer
 %options.FaceColor:     String, plot interpolation mode {'flat', 'interp'}
 %options.fontsize:      Scalar, font size positive integer
@@ -104,6 +106,8 @@ arguments
 
     options.center (:,3) double = [];
     options.wavnum (1,:) double = [];
+
+    options.mode_bp_eval (1,:) char {mustBeMember(options.mode_bp_eval, {'eval', 'dtheta', 'dphi'}) } = 'eval';
 
     options.resolution (1,2) double {mustBePositive, mustBeInteger} = [400 400];
     options.FaceColor (1,:) char {mustBeMember(options.FaceColor, {'flat', 'interp'}) } = 'flat';
@@ -194,7 +198,7 @@ if any(strcmp(mode, {'horizontal', 'median', 'frontal'}))
     end
 
     % Compute array responses
-    f_arr = reshape(sh_dec(reshape(C_arr, [N_C, N * M]), theta, phi, is_real, 'eval', center_wavnum), [N_dir, N, M] ); % [N_dir x N x M]
+    f_arr = reshape(sh_dec(reshape(C_arr, [N_C, N * M]), theta, phi, is_real, options.mode_bp_eval, center_wavnum), [N_dir, N, M] ); % [N_dir x N x M]
 
     % Compute beampattern responses
     f = complex(zeros([N_dir, M]));
