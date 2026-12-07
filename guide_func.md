@@ -184,8 +184,9 @@ and is vectorized in the same format as the complex case. In such instances, the
 | File | Description |
 | :--- | :--- | 
 |[bf_mvdr.m](bf/bf_mvdr.m)| Minimum variance distortionless response (MVDR) with condition number constraints|
-|[bf_mvdr_sh.m](bf/bf_mvdr_sh.m)| MVDR integration with SH expansion arrays: Steering direction, spatial covariance density selection|
+|[bf_mvdr_sh.m](bf/bf_mvdr_sh.m)| MVDR integration with SH expansion arrays: Steering direction, spatial covariance density sampling |
 |[bf_rmvb.m](bf/bf_rmvb.m)| Robust minimum variance beamformer (RMVB) with null space, white-noise gain, and channel gain constraints |
+|[bf_rmvb_sh.m](bf/bf_rmvb_sh.m)| RMVB integration with SH expansion arrays: Steering direction, spatial covariance density and array manifold sampling |
 |[bf_grq_ex.m](bf/bf_grq_ex.m)| Generalized Rayleigh quotient (GRQ) extrema with linear homogeneous constraints |
 |[bf_grq_spec.m](bf/bf_grq_spec.m)| Minimum spectral norm solutions subject to generalized directivity index (GDI) constraint|
 |[bf_grq_proj.m](bf/bf_grq_proj.m)| Steering vector projection onto GDI constraints |
