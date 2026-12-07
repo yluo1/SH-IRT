@@ -49,9 +49,9 @@ where $`\bf{U} = [\bf{u}_{1}, …, \bf{u}_{N_C}]`$ and $`\bf{V} = [\bf{v}_{1}, �
 
 $$\bf{C}_{\ast} = (\bf{Y}^H \bf{Y})^{-1} \bf{Y}^H \bf{x} = \bf{V} \bf{\Sigma}^{-1} \bf{U}^H \bf{x}, $$
 
-which is sensitive to noise in $\bf{x}$ when projected onto singular vectors corresponding to small singular values. The condition number of $\bf{Y}$ increases when the sampling spherical coordinates $(\theta, \phi)$ are non-uniform. Therefore, one choice of regularization is to truncate the small singular values $\sqrt{\lambda} \leq \tau \max_{\lambda \in \bf{\lambda}} \sqrt{ \lambda }$ for some fraction $\tau$ of the max singular value by zeroing those reciprocal singular values in $\bf{\Sigma}^{-1}$. Other selection criteria includes the fraction of total variance, the bottom (smallest) $100 \tau$ percent, and the discrete Picard condition[^HANSEN_DPC] (DPC) where $`\lim_{i \rightarrow \infty} |\bf{u}_i^H x| / \sigma_i = 0`$ for descending singular values  $`\sigma_i`$ indexed $`i > k_c`$ after some crossover index $`k_c`$. This is implemented in the function `sh_fit_svd.m`.
+which is sensitive to noise in $\bf{x}$ when projected onto singular vectors corresponding to small singular values. The condition number of $\bf{Y}$ increases when the sampling spherical coordinates $(\theta, \phi)$ are non-uniform. Therefore, one choice of regularization is to truncate the small singular values $\sqrt{\lambda} \leq \tau \max_{\lambda \in \bf{\lambda}} \sqrt{ \lambda }$ for some fraction $\tau$ of the max singular value by zeroing those reciprocal singular values in $\bf{\Sigma}^{-1}$. Other selection criteria includes the fraction of total variance, the bottom (smallest) $100 \tau$ percent, and the discrete Picard condition[^HANSEN_DPC] (DPC) where $`\lim_{i \rightarrow \infty} |\bf{u}_i^H x| / \sigma_i = 0`$ for descending singular values  $`\sigma_i`$ indexed $`i > k_c`$ after some crossover index $`k_c`$. This is implemented in the function [sh_fit_svd.m](../sh/sh_fit_svd.m).
 
-Let us walk through an example in `plot_sh_fit_svd_example.m`:
+Let us walk through an example in function [plot_sh_fit_svd_example.md](../plt/plot_sh_fit_svd_example.m):
 
 * Generate a random SH field, sample the field over randomized spherical coordinates, and add Gaussian noise to observations:
   ```
@@ -197,9 +197,9 @@ d_{i}  \geq 0, \quad  & \textrm{Non-negative solution} \\
 \end{split}
 $$
 
-where $k_c$ is the Picard crossover index found for ascending singular values $\sigma_i \leq \sigma_{i+1}$. The monotonoic constraints can be converted into linear constraints via cross-multiplying the denominator terms. They ensure that the sequence of Picard ratio of projections onto descending singular vectors / regularized singular values do not increase. The Tikhonov regularized least squares methods are implemented in `sh_fit_tr.m`.
+where $k_c$ is the Picard crossover index found for ascending singular values $\sigma_i \leq \sigma_{i+1}$. The monotonoic constraints can be converted into linear constraints via cross-multiplying the denominator terms. They ensure that the sequence of Picard ratio of projections onto descending singular vectors / regularized singular values do not increase. The Tikhonov regularized least squares methods are implemented in function [sh_fit_tr.m](../sh/sh_fit_tr.m).
 
-Let us consider the example in `plot_sh_fit_tr_example.m`:
+Let us consider the example in the function [plot_sh_fit_tr_example.m](../plt/plot_sh_fit_tr_example.m):
 
 * Generate a random SH field, sample the field over randomized spherical coordinates, and add Gaussian noise to observations:
   ```
@@ -319,9 +319,9 @@ Thus, RBF fitting follows from optimizing the RBF’s hyper-parameters such as i
 
 $$F_{LMH} = -\frac{1}{2} \textrm{trace} \left ( \bf{x}^H (\bf{K} + \sigma^2 \bf{I} )^{-1} \bf{x} \right ) - \frac{1}{2} \log \left \vert \bf{K} + \sigma^2 \bf{I} \right \vert - \frac{N}{2} \log(2\pi), $$
 
-which is differentiable w.r.t.  $\sigma^2$ and $\ell$  within covariance functions $k(\theta, \phi, \theta’, \phi’)$. In practice, the optimization is tractable for small to medium sized number of observations ($N \leq 4096$), as the computational costs are bounded above by the $O(N^3)$ matrix-inverse operation, although sub-cubic and fast algorithms are possible for structured matrices and multipole expansions. Therefore, RBF fitting is suitable unto max-degree $L=63$ SH expansions. The RBF fitting methods are implemented in `sh_fit_rbf.m`.
+which is differentiable w.r.t.  $\sigma^2$ and $\ell$  within covariance functions $k(\theta, \phi, \theta’, \phi’)$. In practice, the optimization is tractable for small to medium sized number of observations ($N \leq 4096$), as the computational costs are bounded above by the $O(N^3)$ matrix-inverse operation, although sub-cubic and fast algorithms are possible for structured matrices and multipole expansions. Therefore, RBF fitting is suitable unto max-degree $L=63$ SH expansions. The RBF fitting methods are implemented in the function [sh_fit_rbf.m](../sh/sh_fit_rbf.m).
 
-Let us consider the example in `plot_sh_fit_rbf_example.m`:
+Let us consider the example in the function [plot_sh_fit_rbf_example.m](../plt/plot_sh_fit_rbf_example.m):
 
 * Sample from noisy random field, generate RBF fits with varying length-scales $\ell$ of increasing smoothness, plot and compute error: 
   ```
@@ -416,7 +416,7 @@ Some problems require that the solution minimizes the differences in the magnitu
 
 $$ \bf{D} = \sum_{s=1}^{S} \bf{C}_s \diamond \bf{\tilde{C}}_s \quad  \Rightarrow  \quad Y(\theta, \phi) \bf{D} \geq 0,$$
 
-where $\diamond$ is the SH product operator, and $\tilde{\bf{C}}$ is the SH conjugate operator. Several least squares magnitude fitting methods are presented in the function `sh_fit_msq.m`. Let’s walk through an example in `plot_sh_fit_msq_example.m`:
+where $\diamond$ is the SH product operator, and $\tilde{\bf{C}}$ is the SH conjugate operator. Several least squares magnitude fitting methods are presented in the function [sh_fit_msq.m](../sh/sh_fit_msq.m). Let’s walk through an example in the function [plot_sh_fit_msq_example.m](../plt/plot_sh_fit_msq_example.m):
 
 * Generate a sample nonnegative sum-of-magnitude square function with $S=3$ components of max-order $L_C = 4$ component expansion. Sample the function over a uniform Fibonnaci grid, and add randomized Gaussian noise. Fit `sum-of-magnitude square (SOMS)`, `magnitude square (MS)`, `mix-of-magnitude (MOMS)`, and `mixture power (MP)` functions to the samples:
 
@@ -505,7 +505,7 @@ $$
 
 where the minimizer can be found by solving for positive semi-definite (PSD) $\bf{Q} \succeq 0$ via semi-definite programming (SDP), and recovering $\bf{C}_i = \sqrt{\lambda_i} \bf{v}_i$ for eigenvalue $\lambda_i$ and eigenvector $\bf{v}_i$ of the matrix $\bf{Q}$ solution.
 
-**Example:** Fit density functions to numerical estimates of an optimal transport Wasserstein interpolation path between two radial basis density functions in `tst_sh_pdf_transport.m`:
+**Example:** Fit density functions to numerical estimates of an optimal transport Wasserstein interpolation path between two radial basis density functions in [tst_sh_pdf_transport.m](../tst/tst_sh_pdf_transport.m):
 
 ```
 tst_sh_pdf_transport('SlicedWass', 'FwdLeft', 'SqExp', 'FwdRight', 'SqExp', [0.25, 0.5, 0.75], 'preset_title', 'Left to Right');
@@ -522,7 +522,7 @@ $$F_{MS}(\bf{C}) = \sum_{n=1}^N \left \lvert  \bf{Y}(\theta_n, \phi_n) \bf{D} - 
 
 which has applications for spatial phase-retrieval via  $\angle \bf{Y}(\theta, \phi) \bf{C}$. In this regard, SOMS is a semi-definite relaxation (SDR) of the MS problem, which in practice may not be tight. 
 
-**Example**: Acoustic measurements of a transducer may be difficult to time-sync. Recover the acoustic phase response of a random field from its power response (magnitude squared target) across spherical coordinates in the function `plot_sh_fit_msq_phase_recovery_example.m` for low-order expansions ($L_D \leq 5$):
+**Example**: Acoustic measurements of a transducer may be difficult to time-sync. Recover the acoustic phase response of a random field from its power response (magnitude squared target) across spherical coordinates in the function [plot_sh_fit_msq_phase_recovery_example.m](../plt/plot_sh_fit_msq_phase_recovery_example.m) for low-order expansions ($L_D \leq 5$):
 
 ```
 plot_sh_fit_msq_phase_recovery_example(4);
@@ -554,7 +554,7 @@ F_{MOMS}(\bf{W}) &= \sum_{n=1}^N \left \lvert  \sum_{i=1}^{K} \left \lvert  \bf{
 
 where $\bf{W} = [\bf{w}_1, … \bf{w}_K] \in \mathbb{C}^{N_C \times K}$, and can be similarly found via SDP for PSD constrained matrix $\bf{Q} \succeq 0$ where $\bf{w}_i = \sqrt{\lambda_i} \bf{v}_i$ for eigenvalue $\lambda_i$ and eigenvector $\bf{v}_i$ of the matrix $`\bf{Q}_{\ast}`$ solution.  We note that each $`\bf{Y}(\theta, \phi) \bf{B}w_i`$ would be a separate array design instance, and that the summation of  their power responses fits $x_n$ only for arrays driven by uncorrelated input signals. 
 
-**Example**: Fit a collection of beam-formers across a 4-element array whose total array gain power is constant (omni-directional) across spherical coordinates in the function `plot_sh_fit_msq_omni_array_example.m`:
+**Example**: Fit a collection of beam-formers across a 4-element array whose total array gain power is constant (omni-directional) across spherical coordinates in the function [plot_sh_fit_msq_omni_array_example.m](../plt/plot_sh_fit_msq_omni_array_example.m):
 
 ```
 plot_sh_fit_msq_omni_array_example
@@ -591,7 +591,7 @@ $$
 
 which are simple mixture weights of the dictionary elements in $\bf{B}$. This is useful in array designs applications where a desired directivity pattern is specified through $\bf{x}_n = \left \lvert P(\theta_n, \phi_n) \right \rvert^2$ for pressure $P$, and fitted via weightings of the array element’s far-field transfer functions $\bf{Y}(\theta_n, \phi_n) \bf{B} \bf{w}$, and subject to additional constraints such as electrical power or white-noise gain $\bf{w}^H \bf{w} \leq \tau$. 
 
-**Example**: Fit a 12-element array that targets a omni-directional + spatial null beam-pattern in `plot_sh_fit_msq_null_array_example.m`:
+**Example**: Fit a 12-element array that targets a omni-directional + spatial null beam-pattern in the function [plot_sh_fit_msq_null_array_example.m](../plt/plot_sh_fit_msq_null_array_example.m):
 
 ```
 plot_sh_fit_msq_null_array_example
