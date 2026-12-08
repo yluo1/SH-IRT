@@ -1,9 +1,27 @@
-function tst_sh_pdf_est
+function tst_sh_pdf_est(mode_group, options)
 %Test density fititng methods for sh_pdf_est.m
 
 %Author: Yuancheng Luo, 2026
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Input
+%mode_group:    String, test set {'proj', 'spectral', 'logCompare'}
+
+%options:                   struct
+%options.enable_export:     Logical, if true, export figures
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Sample usage: Sample mode groups
+
+%tst_sh_pdf_est('proj');
+%tst_sh_pdf_est('spectral');
+%tst_sh_pdf_est('logCompare');
+
+arguments
+    mode_group (1,:) char {mustBeMember(mode_group, {'proj', 'spectral', 'logCompare'} )} = 'logCompare';
+
+    options.enable_export (1,1) logical = false;
+end
 
 rng(11213); %original
 
@@ -46,8 +64,24 @@ fontsize = 20;
 % mode_list = {'Uniform', 'KernelDensityProjPost', 'KernelDensitySqProj', 'MaxLogLike'};
 % mode_list_name = {'Uniform', 'Projection Kernel', 'Squared Projection Kernel', 'Maximum Log-Likelihood'};
 
-mode_list = {'Uniform', 'KernelDensityProjPost', 'SpectralMaxLogLikeLin', 'MaxLogLike'};
-mode_list_name = {'Uniform', 'Projection Kernel', 'Maximum Log-Spectral', 'Maximum Log-Likelihood'};
+if strcmp(mode_group, 'proj')
+
+    mode_list = {'KernelDensityProjPre', 'KernelDensityProjPost'};
+    mode_list_name = {'Pre-sum Kernel Projection', 'Post-sum Kernel Projection'};
+
+elseif strcmp(mode_group, 'spectral')
+
+    mode_list = {'SpectralMaxLogLikeSq', 'SpectralMaxLogLikeLin'};
+    mode_list_name = {'Maximum Log-Spectral Sq.', 'Maximum Log-Spectral Lin.'};
+
+elseif strcmp(mode_group, 'logCompare')
+
+    mode_list = {'Uniform', 'KernelDensityProjPost', 'SpectralMaxLogLikeLin', 'MaxLogLike'};
+    mode_list_name = {'Uniform', 'Kernel Projection', 'Maximum Log-Spectral', 'Maximum Log-Likelihood'};
+
+else
+    error('Unknown mode_group');
+end
 
 % mode_list = {'SpectralMaxLogLikeSq', 'SpectralMaxLogLikeLin'};
 % mode_list_name = {'Maximum Log-Spectral Sq.', 'Maximum Log-Spectral Lin.'};
@@ -117,14 +151,17 @@ ylabel('CDF $F_{\Theta}(\theta)$', 'fontsize', fontsize, 'interpreter', 'latex')
 set(gca, 'fontsize', fontsize - 1);
 title('Cumulative Distribution', 'fontsize', fontsize + 1, 'interpreter', 'latex');
 
+% Export figures
+if options.enable_export
 
-out_dir = 'figs_sh';
-if ~isfolder(out_dir)
-    mkdir(out_dir);
+    out_dir = 'figs_sh';
+    if ~isfolder(out_dir)
+        mkdir(out_dir);
+    end
+    
+    %exportgraphics(h_cdf, fullfile(out_dir, ['cdf_', mode_list{end}, '.png']));
+    
+    for i = 1:N_modes
+        exportgraphics(fig_list{i}{1}, fullfile(out_dir, [mode_list{i}, '.png']));
+    end
 end
-
-% exportgraphics(h_cdf, fullfile(out_dir, ['cdf_', mode_list{end}, '.png']));
-% 
-% for i = 1:N_modes
-%     exportgraphics(fig_list{i}{1}, fullfile(out_dir, [mode_list{i}, '.png']));
-% end
