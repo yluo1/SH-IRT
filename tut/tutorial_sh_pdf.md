@@ -101,6 +101,7 @@ $$\bf{Q}_{\ast} = \textrm{arg max}_{\bf{Q}} \textrm{ } \ell (\bf{Q}) \qquad \tex
 where $\bf{Q}$ is constrained to be positive semi-definite and have unity trace for normalization, and the sum of log-linear functions in the objective is convex. The expansion coefficients $\bf{C}_s$ are recovered from the columns of the matrix square-root $`\bf{C} = \bf{V}\bf{\Sigma}^{\frac{1}{2}}`$ of the solution’s eigen-decomposition $`\bf{Q}_{\ast} = \bf{V}\bf{\Sigma}\bf{V}^H`$ where $\bf{V}$ are the column-matrix of eigenvectors and $\bf{\Sigma}$ the diagonal matrix of eigenvalues. We note that maximizing the log-likelihood over $\bf{Q}$ has both the downsides of over-fitting to the samples when $N$ is small, and requiring a quadratic-order $`(N_C / 2)^2`$ number of variables in terms of run-time complexity, which is computationally prohibitive when $N$ is large. Instead, we consider a simpler log-likelihood objective over the spectra of the previous [kernel projection density](#kernel-density-projections) method as follows:
 
 Let us define the empirical covariance matrix $\bf{Q}$ of each of the $N$ sample's SH projection coefficients $\bf{C}_n$ via
+
 $$\bf{Q} = \sum_{n=1}^N \bf{C}_n^H \bf{C}_n = \bf{V} \bf{\Sigma} \bf{V}^H,$$
 
 where $\bf{V}$ and $\bf{\Sigma}$ are its column-matrix of eigenvectors and diagonal matrix of eigenvalues respectively. This allows log-likelihood trace term to be linearized into the following inner product 
@@ -117,7 +118,7 @@ We also consider an alternative but slightly more expensive formulation that con
 
 $$\bf{\lambda}_{\ast} = \textrm{arg max}_{\bf{\lambda}} \textrm{ } \sum_{n=1}^N \log \left ( \bf{\mu}_n^T \bf{\lambda} \right ) \qquad \textrm{s.t.} \qquad \bf{\lambda} \geq \bf{0}, \quad \bf{\lambda}^T \bf{\lambda} \leq 1,$$
 
-which ensures that the feasible space is convex, and that the constraint is binding at solution $ \bf{\lambda}^T_{\ast} \bf{\lambda}_{\ast} = 1$; further scaling of $\bf{\lambda}$ would otherwise increase the log-likelihood. The columns of $`\bf{C} = \bf{V}\textrm{Diag}(\bf{\lambda})`$ contain the recovered SH expansion coefficients where $`\bf{C}_s = \lambda_s \bf{V}_s`$. Compared to the former L1-norm linear constraint, the L2-norm constraint yields less-sparse solutions in $\bf{\lambda}$ which induces densities with higher variance.
+which ensures that the feasible space is convex, and that the constraint is binding at solution $`\bf{\lambda}^T_{\ast} \bf{\lambda}_{\ast} = 1`$; further scaling of $\bf{\lambda}$ would otherwise increase the log-likelihood. The columns of $`\bf{C} = \bf{V}\textrm{Diag}(\bf{\lambda})`$ contain the recovered SH expansion coefficients where $`\bf{C}_s = \lambda_s \bf{V}_s`$. Compared to the former L1-norm linear constraint, the L2-norm constraint yields less-sparse solutions in $\bf{\lambda}$ which induces densities with higher variance.
 
 Let us now compare the maximum log-spectral and log-likelihood methods:
 
