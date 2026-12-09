@@ -58,7 +58,7 @@ startup
 * [Spherical Harmonic Operators Tutorial](tut/tutorial_sh_ops.md)
 * [Spherical Harmonic Basis Fitting Tutorial](tut/tutorial_sh_fit.md)
 * [Spatial Room Impulse Response (SRIR) T60 Augmentation Tutorial](tut/tutorial_t60_aug.md)
-* [Spherical Harmonic Density Modeling, Sampling, and Optimal Transport](tut/tutorial_sh_pdf.md)
+* [Spherical Harmonic Density Estimation, Sampling, and Optimal Transport Tutorial](tut/tutorial_sh_pdf.md)
 
  Spherical Harmonic Arrays and Beamforming
   * [Part I: Setup, specifications, and Capon Beamformer Designs](tut/tutorial_sh_bf_arr.md)

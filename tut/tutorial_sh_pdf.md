@@ -1,4 +1,4 @@
-# Tutorial: Spherical Harmonic (SH) Density Modeling, Sampling, and Optimal Transport
+# Tutorial: Spherical Harmonic (SH) Density Estimation, Sampling, and Optimal Transport
 
 In this tutorial, we cover SH density estimation, sampling, and optimal transport / interpolation methods introduced in the paper
 >Luo, Y. (2026). [Spherical Harmonic Sliced Wasserstein Displacement Interpolation for Acoustic Source and Reflection Density Modeling](https://arxiv.org/abs/2609.22028). arXiv:2609.22028 
