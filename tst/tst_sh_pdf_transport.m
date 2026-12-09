@@ -26,6 +26,9 @@ function tst_sh_pdf_transport(mode, preset_0_dir_name, preset_0_func_name, prese
 
 % %Other
 %tst_sh_pdf_transport('SlicedWass', 'FwdCenter', 'SqExpDiagLeft', 'FwdCenter', 'SqExpDiagRight',  t, 'preset_title', 'Diagonal to Diagonal', 'enable_export', enable_export);
+%tst_sh_pdf_transport('SlicedWass', 'FwdCenter', 'DiracRandom', 'FwdCenter', 'Uniform',  t, 'preset_title', 'Random to Uniform', 'enable_export', enable_export);
+%tst_sh_pdf_transport('SlicedWass', 'FwdCenter', 'SqExp', 'FwdCenter', 'Uniform',  t, 'preset_title', 'Center to Uniform', 'enable_export', enable_export);
+
 
 %tst_sh_pdf_transport('SlicedWass', 'North', 'SqExp', 'North', 'DiracRandom', t, 'preset_title', 'Top to Random', 'enable_export', enable_export);
 %tst_sh_pdf_transport('SlicedWass', 'South', 'SqExp', 'South', 'DiracRandom', t, 'preset_title', 'Bottom to Random', 'enable_export', enable_export);
