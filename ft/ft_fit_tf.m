@@ -63,6 +63,7 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 %                                           Reference: A. Chottera and G. Jullien, "A linear programming approach to recursive digital filter design with linear phase," in IEEE Transactions on Circuits and Systems, vol. 29, no. 3, pp. 139-149, March 1982, doi: 10.1109/TCS.1982.1085123
 %                               'LMI':      Linear matrix inequality for constrained positive-definite matrix P and companion matrix C where P - C'*P*C \succ 0 via Schur complement (cvx required)
 %                                           Modified Reference: Antoniou, A., & Lu, W. S. (2007). Practical optimization: algorithms and engineering applications. Boston, MA: Springer US.
+%                               'sosbnd':   Jury/Schur - Cohn bounds on second-order-section cascade
 
 % options.stabilize_M_w:     Number of uniform angular frequencies betwen [0, pi] for stabilization in 'stab_mode' = 'realz'
 % options.stabilize_tol0:    Margin around unit disk in 'stab_mode' = {'realz', 'LMI'}
@@ -183,7 +184,7 @@ arguments
     options.wt (:,1) double {mustBePositive} = [];
     options.alpha (1,1) double {mustBeNonnegative} = 0.5;
     options.epsilon (1,1) double {mustBeNonnegative} = 1e-8;
-    options.stab_mode (1,:) char {mustBeMember(options.stab_mode, {'none', 'reflect', 'realz', 'LMI'})} = 'none';
+    options.stab_mode (1,:) char {mustBeMember(options.stab_mode, {'none', 'reflect', 'realz', 'LMI', 'sosbnd'})} = 'none';
     options.stabilize_M_w (1,1) double {mustBePositive, mustBeInteger} = 256;
     options.stabilize_tol0 (1,1) double {mustBeNonnegative} = 1e-8; 
 
@@ -192,6 +193,13 @@ arguments
     options.disp_dB_lim (1,2) double = [-inf, inf];
     options.disp_deg_lim (1,2) double = [-180, 180];
     options.disp_output (1,1) logical = true;
+
+    options.options_sosbnd_fmincon = optimoptions("fmincon", ...
+            Algorithm="interior-point", EnableFeasibilityMode=false, ...
+            SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
+            Display="off", ScaleProblem=true, ...
+            FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
+            MaxIterations=1000, MaxFunctionEvaluations = 10000);
 end
 
 N = numel(X);
@@ -349,6 +357,112 @@ if strcmp(mode, 'unconstr')
             %roots(a_k)
             assert(isstable(b_k, a_k), 'unstable poles');
 
+        elseif strcmp(options.stab_mode, 'sosbnd')
+
+            % Constrained optimization of cascaded second-order-sections coefficients
+            % Even N_b:
+            % H_b(z) = (1 + c_{01} * z^{-1}) * \prod_{m=1}^{N_b/2 - 1} (c_{m0} + c_{m1} * z^{-1} + c_{m2} * z^{-2})
+            % Odd N_b:
+            % H_b(z) = \prod_{m=1}^{(N_b-1)/2} (c_{m0} + c_{m1} * z^{-1} + c_{m2} * z^{-2})
+            
+            % Even N_a:
+            % H_a(z) = (1 + d_{01} * z^{-1}) * \prod_{m=1}^{N_a/2 - 1} (1 + d_{m1} * z^{-1} + d_{m2} * z^{-2})
+            % Odd N_a:
+            % H_a(z) = \prod_{m=1}^{(N_a-1)/2} (1 + d_{m1} * z^{-1} + d_{m2} * z^{-2})
+            
+            % Jury/Schur - Cohn inequalities for stability triangle:
+            % [-1 -1; 1 -1; 0 1] *  [d_{m1}; d_{m2}] <= ones(3,1) - tau
+        
+            M_sos = floor(max(N_a/2, N_b/2));
+            sos0 = repmat([1 0 0 1 0 0], [M_sos, 1]);
+            x0 = sos0(:);
+    
+            lb_sos = -inf(M_sos, 6);
+            ub_sos = inf(M_sos, 6);
+    
+            % Stability inequalities
+            A_stab_ineq = [];
+            b_stab_ineq = [];
+            zero_sos = zeros([M_sos, 6]);
+            unity_bnd = 1 - options.stabilize_tol0;
+            for m = 1:M_sos
+    
+                A_stab_ineq_mat_m = zero_sos;
+                A_stab_ineq_mat_m(m, [5, 6]) = [-1, -1];
+                A_stab_ineq = [A_stab_ineq; A_stab_ineq_mat_m(:)'];
+                b_stab_ineq = [b_stab_ineq; unity_bnd];
+
+                A_stab_ineq_mat_m = zero_sos;
+                A_stab_ineq_mat_m(m, [5, 6]) = [1, -1];
+                A_stab_ineq = [A_stab_ineq; A_stab_ineq_mat_m(:)'];
+                b_stab_ineq = [b_stab_ineq; unity_bnd];
+
+                ub_sos(m, 6) = unity_bnd;
+            end
+    
+            % Equality a0 = 1
+            for m = 1:M_sos
+                lb_sos(m, 4) = 1;
+                ub_sos(m, 4) = 1;
+            end
+
+            %Even N_b
+            if rem(N_b, 2) == 0
+
+                lb_sos(1,1) = 1; 
+                ub_sos(1,1) = 1;
+
+                lb_sos(1,3) = 0; 
+                ub_sos(1,3) = 0;
+
+                for m = (N_b/2 + 1):M_sos % Set to unity
+                    lb_sos(m, 1:3) = [1 0 0];
+                    ub_sos(m, 1:3) = [1 0 0];
+                end
+
+            else % Odd N_b
+
+                for m = ((N_b-1)/2 + 1):M_sos % Set to unity
+                    lb_sos(m, 1:3) = [1 0 0];
+                    ub_sos(m, 1:3) = [1 0 0];
+                end
+                
+            end
+         
+            %Even N_a
+            if rem(N_a, 2) == 0
+
+                lb_sos(1,4) = 1; 
+                ub_sos(1,4) = 1;
+
+                lb_sos(1,6) = 0;
+                ub_sos(1,6) = 0;
+                   
+                for m = (N_a/2 + 1):M_sos % Set to unity
+                    lb_sos(m, 4:6) = [1 0 0];
+                    ub_sos(m, 4:6) = [1 0 0];
+                end
+
+            else %Odd N_a
+
+                for m = ((N_a-1)/2 + 1):M_sos % Set to unity
+                    lb_sos(m, 4:6) = [1 0 0];
+                    ub_sos(m, 4:6) = [1 0 0];
+                end
+
+            end            
+            
+            sos_vec_k = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0, A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+            sos_k = reshape(sos_vec_k, [M_sos, 6]);
+
+            [z_sos, p_sos, k_sos] = sos2zp(sos_k);
+            [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
+            
+            b_k = b_sos_k(1:N_b);
+            a_k = a_sos_k(1:N_a);
+
+            assert(isstable(b_k, a_k), 'unstable poles, increase options.stabilize_tol0');
+            
         else
             error('Unsupported options.stab_mode');
         end
@@ -667,4 +781,88 @@ else
     % yyaxis right; plot(w, F, 'r--', w, G, 'b--', w, H, 'k--', 'linewidth', 2); grid on; axis tight; legend('f', 'g', 'h', 'F', 'G', 'H', 'location', 'best');
 
 end
-  
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function [f, g] = func_sosbnd_vec(sos_vec, X, wt_sqrt, w)
+
+arguments
+    sos_vec (:,1) double = 0;
+    X (:,1) double = 1;
+    wt_sqrt (:,1) double = 1;
+    w (:,:) double = 1;
+end
+
+M_vec = numel(sos_vec);
+M = M_vec / 6;
+assert(M == floor(M), 'number of elements in sos_vec must be multiple of 6');
+
+sos = reshape(sos_vec, [M, 6]);
+[f, g_sos] = func_sosbnd_mat(sos, X, wt_sqrt, w);
+g = g_sos(:);
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function [f, g_sos] = func_sosbnd_mat(sos, X, wt_sqrt, w)
+% Compute sosbnd objective and gradient over second-order-section coefficient matrix
+
+%Input
+%sos:       [M x 6] Second-order-section [b10 b11 b12 a10 a11 a12; b20 b21 b22 a20 a21 a22; ...]
+%X:         [N x 1]
+%wt_sqrt:   [N x 1]
+%w:         [N x 1]
+
+%Output
+%f:         Scalar Objective
+%g_sos:     [M x 6]
+
+arguments
+    sos (:,6) double = 0;
+    X (:,1) double = 1;
+    wt_sqrt (:,1) double = 1;
+    w (:,:) double = 1;
+end
+
+M = size(sos,1);
+N = numel(X);
+N_wt = numel(wt_sqrt);
+N_w = numel(w);
+
+assert(N == N_wt, 'N_wt mismatch N');
+assert(N == N_w, 'N_w mismatch N');
+
+z   = exp(-1i * w * 1);
+zsq = exp(-1i * w * 2);
+
+H_b_unroll = ones(N,1) * sos(:,1)' + z .* sos(:,2)' + zsq .* sos(:,3)';   %[N x M]
+H_a_unroll = ones(N,1) * sos(:,4)' + z .* sos(:,5)' + zsq .* sos(:,6)';   %[N x M]
+
+H_b = prod(H_b_unroll, 2); % [N x 1]
+H_a = prod(H_a_unroll, 2); % [N x 1]
+H_a_X = H_a .* X;          % [N x 1]
+
+res = H_a_X - H_b;    % [N x 1]
+res_wt = wt_sqrt .* res; % [N x 1]
+
+f = res_wt' * res_wt;
+
+dres_dsos = zeros([N, M, 6]); % [N x M x 6]
+for m = 1:M
+
+    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
+    dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
+    dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
+
+    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
+    dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
+    dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+
+end
+
+df_dres = 2 * bsxfun(@times, res_wt, wt_sqrt);  %[N x 1]
+
+g_sos = zeros([M, 6]);
+for n = 1:N
+    g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
+end
+g_sos = real(g_sos);
+;
+
