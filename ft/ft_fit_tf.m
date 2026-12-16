@@ -56,23 +56,27 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 % options.alpha:        Scalar, weight update rate between [0, 1]
 % options.epsilon:      Scalar, minimum denominator weighting
 
-% options.stab_mode:    String, stabilize poles  {'none', 'reflect', 'realz', 'LMI'}
+% options.stab_mode:    String, stabilize poles  {'none', 'reflect', 'realz', 'LMI', 'sosbnd'}
 %                               'none':     Allow unstable poles
 %                               'reflect':  Reflect poles into complex unit circle per iteration
 %                               'realz':    Enforce linear constrained real(H_b(w)) > 0 for grid of w in [0, pi]
 %                                           Reference: A. Chottera and G. Jullien, "A linear programming approach to recursive digital filter design with linear phase," in IEEE Transactions on Circuits and Systems, vol. 29, no. 3, pp. 139-149, March 1982, doi: 10.1109/TCS.1982.1085123
 %                               'LMI':      Linear matrix inequality for constrained positive-definite matrix P and companion matrix C where P - C'*P*C \succ 0 via Schur complement (cvx required)
 %                                           Modified Reference: Antoniou, A., & Lu, W. S. (2007). Practical optimization: algorithms and engineering applications. Boston, MA: Springer US.
-%                               'sosbnd':   Jury/Schur - Cohn bounds on second-order-section cascade
+%                               'sosbnd':   Jury/Schur - Cohn bounds on second-order-section cascade.
+%                                           Note: For mode = 'allpass', even-order N_a SOS does not subsume odd-order N_a SOS.
+%                                           Full coverage requires all combinations of sample delays <= N_a, and lower-order numbe of coeffs <= N_a.
 
 % options.stabilize_M_w:     Number of uniform angular frequencies betwen [0, pi] for stabilization in 'stab_mode' = 'realz'
-% options.stabilize_tol0:    Margin around unit disk in 'stab_mode' = {'realz', 'LMI'}
+% options.stabilize_tol0:    Margin around unit disk in 'stab_mode' = {'realz', 'LMI'}, unity-bound tolerance in stab_mode' = {'sosbnd'}
 
 % options.enable_disp:  Logical, if true, plot fit
 % options.Fs:           Sample rate for display
 % options.disp_dB_lim:  [1 x 2] dB [min, max]
 % options.disp_deg_lim: [1 x 2] degree [min, max]
 % options.disp_output:  Logical, if true, include outputs in title display
+
+% options.options_sosbnd_fmincon:   Options struct for sosbnd fmincon
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
@@ -195,7 +199,7 @@ arguments
     options.disp_output (1,1) logical = true;
 
     options.options_sosbnd_fmincon = optimoptions("fmincon", ...
-            Algorithm="interior-point", EnableFeasibilityMode=false, ...
+            Algorithm="sqp", EnableFeasibilityMode=false, ...
             SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
             Display="off", ScaleProblem=true, ...
             FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
@@ -374,8 +378,6 @@ if strcmp(mode, 'unconstr')
             % [-1 -1; 1 -1; 0 1] *  [d_{m1}; d_{m2}] <= ones(3,1) - tau
         
             M_sos = floor(max(N_a/2, N_b/2));
-            sos0 = repmat([1 0 0 1 0 0], [M_sos, 1]);
-            x0 = sos0(:);
     
             lb_sos = -inf(M_sos, 6);
             ub_sos = inf(M_sos, 6);
@@ -452,7 +454,13 @@ if strcmp(mode, 'unconstr')
 
             end            
             
-            sos_vec_k = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0, A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+            if k == 1
+                x0_sos = repmat([0 0 1 1 0 0], [M_sos, 1]);
+            else
+                x0_sos = sos_k;
+            end
+
+            [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
             sos_k = reshape(sos_vec_k, [M_sos, 6]);
 
             [z_sos, p_sos, k_sos] = sos2zp(sos_k);
@@ -629,6 +637,105 @@ elseif strcmp(mode, 'allpass')
 
             assert(isstable(b_k, a_k), 'unstable poles');
             
+        elseif strcmp(options.stab_mode, 'sosbnd')
+
+            % Constrained optimization of cascaded second-order-sections coefficients
+            % N_a = N_b
+            % Numerator second-order-sections are flipped coeffs of denominator
+
+            % Even N_a:
+            % H_b(z) = (c_{01} * z^{-1} + z^{-2}) * \prod_{m=1}^{N_a/2 - 1} (c_{m2} + c_{m1} * z^{-1} + z^{-2})
+            % H_a(z) = (1 + c_{01} * z^{-1}) * \prod_{m=1}^{N_a/2 - 1} (1 + c_{m1} * z^{-1} + c_{m2} * z^{-2})
+
+            % Odd N_a:
+            % H_b(z) = \prod_{m=1}^{(N_a-1)/2} (c_{m2} + c_{m1} * z^{-1} + z^{-2})
+            % H_a(z) = \prod_{m=1}^{(N_a-1)/2} (1 + c_{m1} * z^{-1} + c_{m2} * z^{-2})
+                        
+            % Jury/Schur - Cohn inequalities for stability triangle:
+            % [-1 -1; 1 -1; 0 1] *  [d_{m1}; d_{m2}] <= ones(3,1) - tau
+        
+            M_sos = floor(max(N_a/2, N_b/2));
+    
+            lb_sos = -inf(M_sos, 6);
+            ub_sos = inf(M_sos, 6);
+    
+            % Stability inequalities
+            A_stab_ineq = [];
+            b_stab_ineq = [];
+            zero_sos = zeros([M_sos, 6]);
+            unity_bnd = 1 - options.stabilize_tol0;
+            for m = 1:M_sos
+    
+                A_stab_ineq_mat_m = zero_sos;
+                A_stab_ineq_mat_m(m, [5, 6]) = [-1, -1];
+                A_stab_ineq = [A_stab_ineq; A_stab_ineq_mat_m(:)'];
+                b_stab_ineq = [b_stab_ineq; unity_bnd];
+
+                A_stab_ineq_mat_m = zero_sos;
+                A_stab_ineq_mat_m(m, [5, 6]) = [1, -1];
+                A_stab_ineq = [A_stab_ineq; A_stab_ineq_mat_m(:)'];
+                b_stab_ineq = [b_stab_ineq; unity_bnd];
+
+                ub_sos(m, 6) = unity_bnd;
+            end
+    
+            % Equality a0 = 1
+            for m = 1:M_sos
+                lb_sos(m, 4) = 1;
+                ub_sos(m, 4) = 1;
+
+                lb_sos(m, 3) = 1;
+                ub_sos(m, 3) = 1;
+            end
+
+            %Even N_a
+            if rem(N_a, 2) == 0
+
+                lb_sos(1,4) = 1; 
+                ub_sos(1,4) = 1;
+
+                lb_sos(1,6) = 0;
+                ub_sos(1,6) = 0;
+
+            end
+
+            % Equality constraints b = flip(a)
+            A_stab_eq = [];
+            b_stab_eq = [];
+            for m  = 1:M_sos
+                % A_stab_eq_mat_m = zero_sos;
+                % A_stab_eq_mat_m(m, [3, 4]) = [1, -1];
+                % A_stab_eq = [A_stab_eq; A_stab_eq_mat_m(:)'];
+                % b_stab_eq = [b_stab_eq; 0];
+
+                A_stab_eq_mat_m = zero_sos;
+                A_stab_eq_mat_m(m, [2, 5]) = [1, -1];
+                A_stab_eq = [A_stab_eq; A_stab_eq_mat_m(:)'];
+                b_stab_eq = [b_stab_eq; 0];
+
+                A_stab_eq_mat_m = zero_sos;
+                A_stab_eq_mat_m(m, [1, 6]) = [1, -1];
+                A_stab_eq = [A_stab_eq; A_stab_eq_mat_m(:)'];
+                b_stab_eq = [b_stab_eq; 0];
+            end
+
+            if k == 1
+                x0_sos = repmat([0 0 1 1 0 0], [M_sos, 1]);
+            else
+                x0_sos = sos_k;
+            end
+
+            [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+            sos_k = reshape(sos_vec_k, [M_sos, 6]);
+
+            [z_sos, p_sos, k_sos] = sos2zp(sos_k);
+            [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
+            
+            a_k = a_sos_k(1:N_a);
+            b_k = fliplr(a_k);
+
+            assert(isstable(b_k, a_k), 'unstable poles, increase options.stabilize_tol0');
+
         else
             error('Unsupported options.stab_mode');            
         end
