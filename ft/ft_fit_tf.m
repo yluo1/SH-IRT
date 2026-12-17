@@ -652,7 +652,7 @@ elseif strcmp(mode, 'allpass')
             % H_a(z) = \prod_{m=1}^{(N_a-1)/2} (1 + c_{m1} * z^{-1} + c_{m2} * z^{-2})
                         
             % Jury/Schur - Cohn inequalities for stability triangle:
-            % [-1 -1; 1 -1; 0 1] *  [d_{m1}; d_{m2}] <= ones(3,1) - tau
+            % [-1 -1; 1 -1; 0 1] *  [c_{m1}; c_{m2}] <= ones(3,1) - tau
         
             M_sos = floor(max(N_a/2, N_b/2));
     
