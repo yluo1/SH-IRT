@@ -890,6 +890,18 @@ else
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Compute sosbnd objective and gradient over vectorized second-order-section coefficient matrix
+
+%Input
+%sos:       [M*6 x 1] Second-order-section [b10 b11 b12 a10 a11 a12; b20 b21 b22 a20 a21 a22; ...]
+%X:         [N x 1]
+%wt_sqrt:   [N x 1]
+%w:         [N x 1]
+
+%Output
+%f:         Scalar Objective
+%g_sos:     [M*6 x 1]
+
 function [f, g] = func_sosbnd_vec(sos_vec, X, wt_sqrt, w)
 
 arguments
@@ -942,8 +954,11 @@ zsq = exp(-1i * w * 2);
 H_b_unroll = ones(N,1) * sos(:,1)' + z .* sos(:,2)' + zsq .* sos(:,3)';   %[N x M]
 H_a_unroll = ones(N,1) * sos(:,4)' + z .* sos(:,5)' + zsq .* sos(:,6)';   %[N x M]
 
-H_b = prod(H_b_unroll, 2); % [N x 1]
-H_a = prod(H_a_unroll, 2); % [N x 1]
+% H_b = prod(H_b_unroll, 2); % [N x 1]
+% H_a = prod(H_a_unroll, 2); % [N x 1]
+H_b = exp(sum(log(H_b_unroll), 2)); % [N x 1] % prod equivalent with less overflow/underflow
+H_a = exp(sum(log(H_a_unroll), 2)); % [N x 1]
+
 H_a_X = H_a .* X;          % [N x 1]
 
 res = H_a_X - H_b;    % [N x 1]
@@ -954,11 +969,13 @@ f = res_wt' * res_wt;
 dres_dsos = zeros([N, M, 6]); % [N x M x 6]
 for m = 1:M
 
-    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
+%    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
+    dres_dsos(:, m, 1) = -exp(sum(log(H_b_unroll(:, [1:(m-1), (m+1):M] ) ), 2)); % prod equivalent with less overflow/underflow
     dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
     dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
 
-    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
+%    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
+    dres_dsos(:, m, 4) = exp(sum(log(H_a_unroll(:, [1:(m-1), (m+1):M] ) ), 2)) .* X; % prod equivalent with less overflow/underflow
     dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
     dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
 
