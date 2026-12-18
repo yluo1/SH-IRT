@@ -9,6 +9,10 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 % (b^{k}, a^{k})      = argmin_{b, a} \sum_n wt(w_n) / max(wt^{k}(w_n), epsilon) 
 %                     * | H_a(w_n) * X_n - H_b(w_n) |^2
 
+% H_b(z) = \sum_{m=0}^{N_b-1} b_n * z^{-m}
+% H_a(z) = \sum_{m=0}^{N_a-1} a_n * z^{-m}, a_0 = 1,
+% z = exp(1i * w)
+
 % b:        Numerator coefficients
 % a:        Denominator coefficients
 % wt:       Frequency weighting
@@ -86,6 +90,8 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 
 %output:    struct
 %output.err_iters:  [options.max_iter x 1] Errors per iteration
+%output.stable:     Logical, true if [b, a] is stable
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Sample usage: Fit to randomized transfer function
@@ -784,9 +790,9 @@ if options.enable_disp && coder.target("MATLAB")
     h_fig.Position = [100, 100, 800, 600];
     h_t = tiledlayout(2, 1);
 
-    title_str = ['Transfer Function Fit: Mode = ', mode, ', Num = ', num2str(N_b), ', Den = ', num2str(N_a), ', Update = ', options.wt_mode, ', Stab = ', options.stab_mode];
+    title_str = {['Transfer Function Fit: Mode = ', mode, ', Num = ', num2str(N_b), ', Den = ', num2str(N_a), ', Update = ', options.wt_mode, ', Stab = ', options.stab_mode]};
     if options.disp_output
-         title_str = [title_str, '\newlineError = ', num2str(err), ', Stable = ', num2str(output.stable)];
+         title_str{end+1} = ['Error = ', num2str(err), ', Stable = ', num2str(output.stable)];
     end
     title(h_t, title_str, 'fontsize', fontsize + 2);
 
