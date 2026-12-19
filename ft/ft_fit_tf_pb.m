@@ -26,6 +26,8 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 % options.wt:           [N x 1]: Frequency weighting, [] for unity
 % options.tau:          Unity-bound tolerance for Jury/Schur - Cohn inequalities
 
+% options.solver:       String, solver type {'fmincon', 'lsqnonlin'}
+
 % options.x0_parsos:    [N_sos x 6] Initial guess
 % options.num_rand0:    Number of random initial guesses
 
@@ -35,7 +37,8 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 % options.disp_deg_lim: [1 x 2] degree [min, max]
 % options.disp_output:  Logical, if true, include outputs in title display
 
-% options.options_fmincon:   Options struct for fmincon
+% options.options_fmincon:      Options struct for options.mode = 'fmincon'
+% options.options_lsqnonlin:    Options struct for options.mode = 'lsqnonlin'
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
@@ -67,8 +70,14 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 
 % [b_none, a_none]  = ft_fit_tf(X, w, N_ba, N_ba, 'unconstr', 'wt_mode', 'AM', 'stab_mode', 'none', 'max_iter', max_iter, 'enable_disp', true);
 
+% [sos_pb_fmincon]    = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'enable_disp', true);
+% [sos_pb_lsqnonlin]  = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'enable_disp', true);
+
 % rng(634);
-% [sos_pb]          = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'num_rand0', 40, 'enable_disp', true);
+% [sos_pb_fmincon_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'num_rand0', 40, 'enable_disp', true);
+
+% rng(634);
+% [sos_pb_lsqnonlin_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'num_rand0', 40, 'enable_disp', true);
 
 arguments
     X (:,1) double = 1;
@@ -79,6 +88,8 @@ arguments
     options.wt (:,1) double {mustBePositive} = [];
     options.max_iter (1,1) double {mustBePositive, mustBeInteger} = 40;
     options.tau (1,1) double {mustBeNonnegative} = 1e-6; 
+
+    options.solver (1,:) char {mustBeMember(options.solver, {'fmincon', 'lsqnonlin'})} = 'fmincon';
 
     options.x0_parsos (:,6) double = repmat([0 0 1 1 0 0], [N_sos, 1]);
     options.num_rand0 (1,1) double {mustBeNonnegative, mustBeInteger} = 0;
@@ -93,6 +104,13 @@ arguments
         Algorithm="sqp", EnableFeasibilityMode=false, ...
         SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
         Display="off", ScaleProblem=true, ...
+        FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
+        MaxIterations=1000, MaxFunctionEvaluations = 10000);
+
+    options.options_lsqnonlin = optimoptions("lsqnonlin", ...
+        Algorithm="trust-region-reflective", ...
+        SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
+        Display="off", ...
         FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
         MaxIterations=1000, MaxFunctionEvaluations = 10000);
 
@@ -111,6 +129,10 @@ wt_sqrt = sqrt(wt);
 
 options_fmincon = options.options_fmincon;
 options_fmincon.MaxIterations = options.max_iter;
+
+options_lsqnonlin = options.options_lsqnonlin;
+options_lsqnonlin.MaxIterations = options.max_iter;
+
 
 % Set bounds    
 lb_sos = -inf(N_sos, 6);
@@ -168,8 +190,21 @@ fval = inf;
 for k = 1:K
     x0_parsos_k = x0_parsos(:,:,k);
     
-    [parsos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_parsos_vec(x, X, wt_sqrt, w), x0_parsos_k(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options_fmincon);    
-    parsos_k = reshape(parsos_vec_k, [N_sos, 6]);
+    if strcmp(options.solver, 'fmincon')
+
+%    [parsos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_parsos_vec(x, X, wt_sqrt, w), x0_parsos_k(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options_fmincon);    
+%    parsos_k = reshape(parsos_vec_k, [N_sos, 6]);
+
+        [parsos_k, fval_k, exitflag_k] = fmincon(@(x) func_parsos_mat(x, X, wt_sqrt, w), x0_parsos_k, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options_fmincon);    
+
+    elseif strcmp(options.solver, 'lsqnonlin')
+
+        [parsos_k, fval_k, ~, exitflag_k] = lsqnonlin(@(x) func_parsos_unroll_mat(x, X, wt_sqrt, w), x0_parsos_k, lb_sos, ub_sos, A_stab_ineq, b_stab_ineq, [], [], [], options_lsqnonlin);    
+
+    else
+        error('Unknown options.solver');
+    end
+
     
     if fval_k < fval
         fval = fval_k;
@@ -338,26 +373,98 @@ res_wt = wt_sqrt .* res; % [N x 1]
 
 f = res_wt' * res_wt;
 
-dres_dsos = zeros([N, M, 6]); % [N x M x 6]
-for m = 1:M
-
-    dres_dsos(:, m, 1) = 1 ./ H_a_unroll(:, m);
-    dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
-    dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
-
-    dres_dsos(:, m, 4) = -H_b_unroll(:, m) ./ (H_a_unroll(:, m).^2);
-    dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
-    dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
-
+% Compute gradient
+if nargout > 1
+    
+    dres_dsos = zeros([N, M, 6]); % [N x M x 6]
+    for m = 1:M
+    
+        dres_dsos(:, m, 1) = 1 ./ H_a_unroll(:, m);
+        dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
+        dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
+    
+        dres_dsos(:, m, 4) = -H_b_unroll(:, m) ./ (H_a_unroll(:, m).^2);
+        dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
+        dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+    
+    end
+    
+    df_dres = 2 * bsxfun(@times, res_wt, wt_sqrt);  %[N x 1]
+    
+    g_sos = zeros([M, 6]);
+    for n = 1:N
+        g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
+    end
+    g_sos = real(g_sos);
+    ;
 end
 
-df_dres = 2 * bsxfun(@times, res_wt, wt_sqrt);  %[N x 1]
 
-g_sos = zeros([M, 6]);
-for n = 1:N
-    g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function [F, J] = func_parsos_unroll_mat(sos, X, wt_sqrt, w)
+% Compute parallel sos unrolled objective and Jacobian over second-order-section coefficient matrix
+
+%Input
+%sos:       [M x 6] Second-order-section [b10 b11 b12 a10 a11 a12; b20 b21 b22 a20 a21 a22; ...]
+%X:         [N x 1]
+%wt_sqrt:   [N x 1]
+%w:         [N x 1]
+
+%Output
+%F:         [2 * N x 1]
+%g_sos:     [2 * N x (M * 6)]
+
+arguments
+    sos (:,6) double = 0;
+    X (:,1) double = 1;
+    wt_sqrt (:,1) double = 1;
+    w (:,:) double = 1;
 end
-g_sos = real(g_sos);
-;
 
+M = size(sos,1);
+N = numel(X);
+N_wt = numel(wt_sqrt);
+N_w = numel(w);
+
+assert(N == N_wt, 'N_wt mismatch N');
+assert(N == N_w, 'N_w mismatch N');
+
+z   = exp(-1i * w * 1);
+zsq = exp(-1i * w * 2);
+
+H_b_unroll = ones(N,1) * sos(:,1)' + z .* sos(:,2)' + zsq .* sos(:,3)';   %[N x M]
+H_a_unroll = ones(N,1) * sos(:,4)' + z .* sos(:,5)' + zsq .* sos(:,6)';   %[N x M]
+H_ba       = sum(H_b_unroll ./ H_a_unroll, 2); % [N x 1]
+
+res = H_ba - X;    % [N x 1]
+res_wt = wt_sqrt .* res; % [N x 1]
+
+F = [real(res_wt)'; imag(res_wt)'];     % [2 x N]
+F = F(:);                               % [2 * N x 1] Real/Imag interleaved rows
+
+% Compute Jacobian
+if nargout > 1
+
+    dres_dsos = zeros([N, M, 6]); % [N x M x 6]
+    for m = 1:M
+    
+        dres_dsos(:, m, 1) = 1 ./ H_a_unroll(:, m);
+        dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
+        dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
+    
+        dres_dsos(:, m, 4) = -H_b_unroll(:, m) ./ (H_a_unroll(:, m).^2);
+        dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
+        dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+    
+    end
+    
+    J = zeros([2 * N, M, 6]); % Real/Imag interleaved rows
+    for n = 1:N
+        J_mat_n =  reshape(dres_dsos(n,:,:), [M, 6]);
+        J(2*n-1, :, :) = wt_sqrt(n) * real(J_mat_n);
+        J(2*n, :, :)   = wt_sqrt(n) * imag(J_mat_n);
+    end
+    J = reshape(J, [2 * N, M * 6]);
+    ;
+end
 

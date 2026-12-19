@@ -466,8 +466,9 @@ if strcmp(mode, 'unconstr')
                 x0_sos = sos_k;
             end
 
-            [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
-            sos_k = reshape(sos_vec_k, [M_sos, 6]);
+            % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+            % sos_k = reshape(sos_vec_k, [M_sos, 6]);
+            [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
 
             [z_sos, p_sos, k_sos] = sos2zp(sos_k);
             [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
@@ -731,8 +732,9 @@ elseif strcmp(mode, 'allpass')
                 x0_sos = sos_k;
             end
 
-            [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
-            sos_k = reshape(sos_vec_k, [M_sos, 6]);
+            % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+            % sos_k = reshape(sos_vec_k, [M_sos, 6]);
+            [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
 
             [z_sos, p_sos, k_sos] = sos2zp(sos_k);
             [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
@@ -972,27 +974,31 @@ res_wt = wt_sqrt .* res; % [N x 1]
 
 f = res_wt' * res_wt;
 
-dres_dsos = zeros([N, M, 6]); % [N x M x 6]
-for m = 1:M
+% Compute gradient
+if nargout > 1
 
-%    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
-    dres_dsos(:, m, 1) = -exp(sum(log(H_b_unroll(:, [1:(m-1), (m+1):M] ) ), 2)); % prod equivalent with less overflow/underflow
-    dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
-    dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
-
-%    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
-    dres_dsos(:, m, 4) = exp(sum(log(H_a_unroll(:, [1:(m-1), (m+1):M] ) ), 2)) .* X; % prod equivalent with less overflow/underflow
-    dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
-    dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+    dres_dsos = zeros([N, M, 6]); % [N x M x 6]
+    for m = 1:M
+    
+    %    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
+        dres_dsos(:, m, 1) = -exp(sum(log(H_b_unroll(:, [1:(m-1), (m+1):M] ) ), 2)); % prod equivalent with less overflow/underflow
+        dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
+        dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
+    
+    %    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
+        dres_dsos(:, m, 4) = exp(sum(log(H_a_unroll(:, [1:(m-1), (m+1):M] ) ), 2)) .* X; % prod equivalent with less overflow/underflow
+        dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
+        dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+    
+    end
+    
+    df_dres = 2 * bsxfun(@times, res_wt, wt_sqrt);  %[N x 1]
+    
+    g_sos = zeros([M, 6]);
+    for n = 1:N
+        g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
+    end
+    g_sos = real(g_sos);
+    ;
 
 end
-
-df_dres = 2 * bsxfun(@times, res_wt, wt_sqrt);  %[N x 1]
-
-g_sos = zeros([M, 6]);
-for n = 1:N
-    g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
-end
-g_sos = real(g_sos);
-;
-
