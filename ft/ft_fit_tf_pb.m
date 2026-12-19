@@ -37,8 +37,8 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 % options.disp_deg_lim: [1 x 2] degree [min, max]
 % options.disp_output:  Logical, if true, include outputs in title display
 
-% options.options_fmincon:      Options struct for options.mode = 'fmincon'
-% options.options_lsqnonlin:    Options struct for options.mode = 'lsqnonlin'
+% options.options_fmincon:      Options struct for options.solver = 'fmincon'
+% options.options_lsqnonlin:    Options struct for options.solver = 'lsqnonlin'
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
@@ -89,7 +89,7 @@ arguments
     options.max_iter (1,1) double {mustBePositive, mustBeInteger} = 40;
     options.tau (1,1) double {mustBeNonnegative} = 1e-6; 
 
-    options.solver (1,:) char {mustBeMember(options.solver, {'fmincon', 'lsqnonlin'})} = 'fmincon';
+    options.solver (1,:) char {mustBeMember(options.solver, {'fmincon', 'lsqnonlin'})} = 'lsqnonlin';
 
     options.x0_parsos (:,6) double = repmat([0 0 1 1 0 0], [N_sos, 1]);
     options.num_rand0 (1,1) double {mustBeNonnegative, mustBeInteger} = 0;
@@ -412,7 +412,7 @@ function [F, J] = func_parsos_unroll_mat(sos, X, wt_sqrt, w)
 
 %Output
 %F:         [2 * N x 1]
-%g_sos:     [2 * N x (M * 6)]
+%J:         [2 * N x (M * 6)]
 
 arguments
     sos (:,6) double = 0;

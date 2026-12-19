@@ -72,7 +72,7 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 %                                           Full coverage requires all combinations of sample delays <= N_a, and lower-order numbe of coeffs <= N_a.
 
 % options.stabilize_M_w:     Number of uniform angular frequencies betwen [0, pi] for stabilization in 'stab_mode' = 'realz'
-% options.stabilize_tol0:    Margin around unit disk in 'stab_mode' = {'realz', 'LMI'}, unity-bound tolerance in stab_mode' = {'sosbnd'}
+% options.stabilize_tol0:    Margin around unit disk in 'stab_mode' = {'realz', 'LMI'}, unity-bound tolerance in 'stab_mode' = {'sosbnd'}
 
 % options.enable_disp:  Logical, if true, plot fit
 % options.Fs:           Sample rate for display
@@ -80,7 +80,9 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 % options.disp_deg_lim: [1 x 2] degree [min, max]
 % options.disp_output:  Logical, if true, include outputs in title display
 
-% options.options_sosbnd_fmincon:   Options struct for sosbnd fmincon
+% options.sosbnd_solver:              String, solver type for 'stab_mode' = {'sosbnd'}      {'fmincon', 'lsqnonlin'}
+% options.options_sosbnd_fmincon:     Options struct for sosbnd options.sosbnd_solver = 'fmincon'
+% options.options_sosbnd_lsqnonlin:   Options struct for sosbnd options.sosbnd_solver = 'lsqnonlin'
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Output
@@ -204,10 +206,19 @@ arguments
     options.disp_deg_lim (1,2) double = [-180, 180];
     options.disp_output (1,1) logical = true;
 
+    options.sosbnd_solver (1,:) char {mustBeMember(options.sosbnd_solver, {'fmincon', 'lsqnonlin'})} = 'lsqnonlin';
+
     options.options_sosbnd_fmincon = optimoptions("fmincon", ...
             Algorithm="sqp", EnableFeasibilityMode=false, ...
             SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
             Display="off", ScaleProblem=true, ...
+            FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
+            MaxIterations=1000, MaxFunctionEvaluations = 10000);
+
+    options.options_sosbnd_lsqnonlin = optimoptions("lsqnonlin", ...
+            Algorithm="trust-region-reflective", ...
+            SpecifyObjectiveGradient=true, SpecifyConstraintGradient=true, CheckGradient=false, ...
+            Display="off", ...
             FunctionTolerance=1e-8, ConstraintTolerance=1e-8, OptimalityTolerance=1e-10, StepTolerance=1e-8, ...
             MaxIterations=1000, MaxFunctionEvaluations = 10000);
 end
@@ -466,10 +477,18 @@ if strcmp(mode, 'unconstr')
                 x0_sos = sos_k;
             end
 
-            % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
-            % sos_k = reshape(sos_vec_k, [M_sos, 6]);
-            [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
+            if strcmp(options.sosbnd_solver, 'fmincon')
+                % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+                % sos_k = reshape(sos_vec_k, [M_sos, 6]);
+                [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
 
+            elseif strcmp(options.sosbnd_solver, 'lsqnonlin')
+
+                [sos_k, fval_k, ~, exitflag_k] = lsqnonlin(@(x) func_sosbnd_unroll_mat(x, X, wt_sqrt_k, w), x0_sos, lb_sos, ub_sos, A_stab_ineq, b_stab_ineq, [], [], [], options.options_sosbnd_lsqnonlin);
+
+            else
+                error('Unknown options.sosbnd_solver');
+            end
             [z_sos, p_sos, k_sos] = sos2zp(sos_k);
             [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
             
@@ -732,9 +751,19 @@ elseif strcmp(mode, 'allpass')
                 x0_sos = sos_k;
             end
 
-            % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
-            % sos_k = reshape(sos_vec_k, [M_sos, 6]);
-            [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
+            if strcmp(options.sosbnd_solver, 'fmincon')
+            
+                % [sos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_vec(x, X, wt_sqrt_k, w), x0_sos(:), A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos(:), ub_sos(:), [], options.options_sosbnd_fmincon);
+                % sos_k = reshape(sos_vec_k, [M_sos, 6]);
+                [sos_k, fval_k, exitflag_k] = fmincon(@(x) func_sosbnd_mat(x, X, wt_sqrt_k, w), x0_sos, A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, lb_sos, ub_sos, [], options.options_sosbnd_fmincon);
+           
+            elseif strcmp(options.sosbnd_solver, 'lsqnonlin')
+
+                [sos_k, fval_k, ~, exitflag_k] = lsqnonlin(@(x) func_sosbnd_unroll_mat(x, X, wt_sqrt_k, w), x0_sos, lb_sos, ub_sos, A_stab_ineq, b_stab_ineq, A_stab_eq, b_stab_eq, [], options.options_sosbnd_lsqnonlin);
+           
+            else
+                error('Unknown options.sosbnd_solver');
+            end
 
             [z_sos, p_sos, k_sos] = sos2zp(sos_k);
             [b_sos_k, a_sos_k] = zp2tf(z_sos, p_sos, k_sos);
@@ -999,6 +1028,84 @@ if nargout > 1
         g_sos = g_sos + conj(df_dres(n)) * reshape(dres_dsos(n,:,:), [M, 6]);
     end
     g_sos = real(g_sos);
+    ;
+
+end
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+function [F, J] = func_sosbnd_unroll_mat(sos, X, wt_sqrt, w)
+% Compute sosbnd unrolleed objective and Jacobian over second-order-section coefficient matrix
+
+%Input
+%sos:       [M x 6] Second-order-section [b10 b11 b12 a10 a11 a12; b20 b21 b22 a20 a21 a22; ...]
+%X:         [N x 1]
+%wt_sqrt:   [N x 1]
+%w:         [N x 1]
+
+%Output
+%F:         [2 * N x 1]
+%J:         [2 * N x (M * 6)]
+
+arguments
+    sos (:,6) double = 0;
+    X (:,1) double = 1;
+    wt_sqrt (:,1) double = 1;
+    w (:,:) double = 1;
+end
+
+M = size(sos,1);
+N = numel(X);
+N_wt = numel(wt_sqrt);
+N_w = numel(w);
+
+assert(N == N_wt, 'N_wt mismatch N');
+assert(N == N_w, 'N_w mismatch N');
+
+z   = exp(-1i * w * 1);
+zsq = exp(-1i * w * 2);
+
+H_b_unroll = ones(N,1) * sos(:,1)' + z .* sos(:,2)' + zsq .* sos(:,3)';   %[N x M]
+H_a_unroll = ones(N,1) * sos(:,4)' + z .* sos(:,5)' + zsq .* sos(:,6)';   %[N x M]
+
+% H_b = prod(H_b_unroll, 2); % [N x 1]
+% H_a = prod(H_a_unroll, 2); % [N x 1]
+H_b = exp(sum(log(H_b_unroll), 2)); % [N x 1] % prod equivalent with less overflow/underflow
+H_a = exp(sum(log(H_a_unroll), 2)); % [N x 1]
+
+H_a_X = H_a .* X;          % [N x 1]
+
+res = H_a_X - H_b;    % [N x 1]
+res_wt = wt_sqrt .* res; % [N x 1]
+
+F = [real(res_wt)'; imag(res_wt)'];     % [2 x N]
+F = F(:);                               % [2 * N x 1] Real/Imag interleaved rows
+
+% Compute Jacobian
+if nargout > 1
+
+    dres_dsos = zeros([N, M, 6]); % [N x M x 6]
+    for m = 1:M
+    
+    %    dres_dsos(:, m, 1) = -H_b ./ H_b_unroll(:, m);
+        dres_dsos(:, m, 1) = -exp(sum(log(H_b_unroll(:, [1:(m-1), (m+1):M] ) ), 2)); % prod equivalent with less overflow/underflow
+        dres_dsos(:, m, 2) = dres_dsos(:, m, 1) .* z;
+        dres_dsos(:, m, 3) = dres_dsos(:, m, 1) .* zsq;
+    
+    %    dres_dsos(:, m, 4) = H_a_X ./ H_a_unroll(:, m);
+        dres_dsos(:, m, 4) = exp(sum(log(H_a_unroll(:, [1:(m-1), (m+1):M] ) ), 2)) .* X; % prod equivalent with less overflow/underflow
+        dres_dsos(:, m, 5) = dres_dsos(:, m, 4) .* z;
+        dres_dsos(:, m, 6) = dres_dsos(:, m, 4) .* zsq;
+    
+    end
+     
+    J = zeros([2 * N, M, 6]); % Real/Imag interleaved rows
+    for n = 1:N
+        J_mat_n =  reshape(dres_dsos(n,:,:), [M, 6]);
+        J(2*n-1, :, :) = wt_sqrt(n) * real(J_mat_n);
+        J(2*n, :, :)   = wt_sqrt(n) * imag(J_mat_n);
+    end
+    J = reshape(J, [2 * N, M * 6]);
     ;
 
 end
