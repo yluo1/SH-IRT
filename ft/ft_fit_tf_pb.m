@@ -47,7 +47,13 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 %err:       Scalar, wt' * abs((Fb * b(:) ./ (Fa * a(:))) - X).^2;
 
 %output:    struct
+
 %output.stable:     Logical, true if sos is stable
+%output.funcCount:          Function count per initial guess
+%output.totalFuncCount:     Total function count
+%output.meanFuncCount:      Mean function count
+%output.stdFuncCount:       Standard deviation function count
+
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %Sample usage: Compare ft_fit_tf_pb.m to ft_fit_tf.m 
@@ -70,14 +76,14 @@ function [sos, parsos, err, output] = ft_fit_tf_pb(X, w, N_sos, options)
 
 % [b_none, a_none]  = ft_fit_tf(X, w, N_ba, N_ba, 'unconstr', 'wt_mode', 'AM', 'stab_mode', 'none', 'max_iter', max_iter, 'enable_disp', true);
 
-% [sos_pb_fmincon]    = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'enable_disp', true);
-% [sos_pb_lsqnonlin]  = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'enable_disp', true);
+% [sos_pb_fmincon, ~, ~, output_fmincon]        = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'enable_disp', true);
+% [sos_pb_lsqnonlin, ~, ~, output_lsqnonlin]    = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'enable_disp', true);
 
 % rng(634);
-% [sos_pb_fmincon_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'num_rand0', 40, 'enable_disp', true);
+% [sos_pb_fmincon_multi, ~, ~, output_fmincon_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'fmincon', 'num_rand0', 40, 'enable_disp', true);
 
 % rng(634);
-% [sos_pb_lsqnonlin_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'num_rand0', 40, 'enable_disp', true);
+% [sos_pb_lsqnonlin_multi, ~, ~, output_lsqnonlin_multi] = ft_fit_tf_pb(X, w, N_sos,  'max_iter', max_iter, 'solver', 'lsqnonlin', 'num_rand0', 40, 'enable_disp', true);
 
 arguments
     X (:,1) double = 1;
@@ -184,6 +190,7 @@ for k = 1:options.num_rand0
 end
 
 K = size(x0_parsos, 3);
+funcCount = zeros(K, 1);
 
 parsos = repmat([1 0 0 1 0 0], [N_sos, 1]);
 fval = inf;
@@ -195,16 +202,18 @@ for k = 1:K
 %    [parsos_vec_k, fval_k, exitflag_k] = fmincon(@(x) func_parsos_vec(x, X, wt_sqrt, w), x0_parsos_k(:), A_stab_ineq, b_stab_ineq, [], [], lb_sos(:), ub_sos(:), [], options_fmincon);    
 %    parsos_k = reshape(parsos_vec_k, [N_sos, 6]);
 
-        [parsos_k, fval_k, exitflag_k] = fmincon(@(x) func_parsos_mat(x, X, wt_sqrt, w), x0_parsos_k, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options_fmincon);    
-
+        [parsos_k, fval_k, exitflag_k, output_k] = fmincon(@(x) func_parsos_mat(x, X, wt_sqrt, w), x0_parsos_k, A_stab_ineq, b_stab_ineq, [], [], lb_sos, ub_sos, [], options_fmincon);    
+        
     elseif strcmp(options.solver, 'lsqnonlin')
 
-        [parsos_k, fval_k, ~, exitflag_k] = lsqnonlin(@(x) func_parsos_unroll_mat(x, X, wt_sqrt, w), x0_parsos_k, lb_sos, ub_sos, A_stab_ineq, b_stab_ineq, [], [], [], options_lsqnonlin);    
+        [parsos_k, fval_k, ~, exitflag_k, output_k] = lsqnonlin(@(x) func_parsos_unroll_mat(x, X, wt_sqrt, w), x0_parsos_k, lb_sos, ub_sos, A_stab_ineq, b_stab_ineq, [], [], [], options_lsqnonlin);    
 
     else
         error('Unknown options.solver');
     end
-
+    
+    % Record statistics
+    funcCount(k) = output_k.funcCount;
     
     if fval_k < fval
         fval = fval_k;
@@ -239,6 +248,10 @@ err = wt' * abs(H - X).^2;
 % Additional outputs
 output = [];
 output.stable = isstable([sos; 1 0 0 1 0 0]);
+output.funcCount = funcCount;
+output.totalFuncCount = sum(funcCount);
+output.meanFuncCount = mean(funcCount);
+output.stdFuncCount = std(funcCount);
 
 assert(output.stable, 'unstable, increase options.tau')
 
