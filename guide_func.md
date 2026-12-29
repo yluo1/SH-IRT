@@ -11,8 +11,8 @@ Table of contents:
   * [Grid Generation](#sh-spherical-coordinate-grids)
   * [Miscellaneous](#sh-miscellaneous)
 * [Filter Toolbox](#filter-toolbox)
-  * [Exponentiating Filtering](#ft-time-varying-exponentiation)
   * [Filter Fitting](#ft-filter-fitting)
+  * [Exponentiating Filtering](#ft-time-varying-exponentiation)
 * [Gaussian Processes](#gaussian-processes)
 * [Beamformer Designs](#beamformer-designs)
 
@@ -143,16 +143,6 @@ and is vectorized in the same format as the complex case. In such instances, the
 
 # Filter Toolbox
 
-## FT Time-varying Exponentiation
-| File | Description |
-| :--- | :--- | 
-|[ft_exp_conv_opt.m](ft/ft_exp_conv_opt.m)| Exponentiated convolution optimized method|
-|[ft_exp_conv_direct.m](ft/ft_exp_conv_direct.m)| Exponentiated convolution direct method |
-|[ft_exp_design.m](ft/ft_exp_design.m)| Exponentiating FIR filter design |
-|[ft_two_tap_FIR.m](ft/ft_two_tap_FIR.m)| Two-tap FIR filter design |
-|[ft_rec_conv_opt.m](ft/ft_rec_conv_opt.m)| Recursive convolution optimized method|
-|[ft_rec_conv_direct.m](ft/ft_rec_conv_direct.m)| Recursive convolution direct method|
-
 ## FT Filter Fitting
 | File | Description |
 | :--- | :--- | 
@@ -165,6 +155,16 @@ and is vectorized in the same format as the complex case. In such instances, the
 |[ft_freq_wt.m](ft/ft_freq_wt.m) | Frequency weighting functions|
 |[ft_freq_wt_chs.m](ft/ft_freq_wt_chs.m) | Multichannel frequency weighting functions|
 |[ft_tf_minphase.m](ft/ft_tf_minphase.m) | Decompose transfer function coefficients into minimum-phase and all-pass coefficients |
+
+## FT Time-varying Exponentiation
+| File | Description |
+| :--- | :--- | 
+|[ft_exp_conv_opt.m](ft/ft_exp_conv_opt.m)| Exponentiated convolution optimized method|
+|[ft_exp_conv_direct.m](ft/ft_exp_conv_direct.m)| Exponentiated convolution direct method |
+|[ft_exp_design.m](ft/ft_exp_design.m)| Exponentiating FIR filter design |
+|[ft_two_tap_FIR.m](ft/ft_two_tap_FIR.m)| Two-tap FIR filter design |
+|[ft_rec_conv_opt.m](ft/ft_rec_conv_opt.m)| Recursive convolution optimized method|
+|[ft_rec_conv_direct.m](ft/ft_rec_conv_direct.m)| Recursive convolution direct method|
 
 # Gaussian Processes
 
