@@ -146,12 +146,12 @@ and is vectorized in the same format as the complex case. In such instances, the
 ## FT Time-varying Exponentiation
 | File | Description |
 | :--- | :--- | 
-|[ft_exp_conv_opt.m](ft/ft_exp_conv_opt.m)| Exponentiated convolution optimized |
-|[ft_exp_conv_direct.m](ft/ft_exp_conv_direct.m)| Exponentiated convolution direct |
+|[ft_exp_conv_opt.m](ft/ft_exp_conv_opt.m)| Exponentiated convolution optimized method|
+|[ft_exp_conv_direct.m](ft/ft_exp_conv_direct.m)| Exponentiated convolution direct method |
 |[ft_exp_design.m](ft/ft_exp_design.m)| Exponentiating FIR filter design |
 |[ft_two_tap_FIR.m](ft/ft_two_tap_FIR.m)| Two-tap FIR filter design |
-|[ft_rec_conv_opt.m](ft/ft_rec_conv_opt.m)| Recursive convolution optimized |
-|[ft_rec_conv_direct.m](ft/ft_rec_conv_direct.m)| Recursive convolution direct |
+|[ft_rec_conv_opt.m](ft/ft_rec_conv_opt.m)| Recursive convolution optimized method|
+|[ft_rec_conv_direct.m](ft/ft_rec_conv_direct.m)| Recursive convolution direct method|
 
 ## FT Filter Fitting
 | File | Description |
