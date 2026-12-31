@@ -1,6 +1,6 @@
 # Spherical Harmonic - Impulse Response Tools (SH-IRT)
 
-SH-IRT is an open-source Matlab library of functions for analyzing, modifying, and generating spatial room impulse responses (SRIRs) in the spherical harmonics (SH) domain. It hosts various tutorials and reference codes of academic papers that I’ve authored over the years. The topics / feature list includes the following:
+SH-IRT is an open-source library of Matlab functions for analyzing, modifying, and generating spatial room impulse responses (SRIRs) in the spherical harmonics (SH) domain. It hosts various tutorials and reference codes of academic papers that I’ve authored over the years. The topics / feature list includes the following:
 
 <img align="right" src="./figs/logo/logo_polar_hplane.png" width="250"/>
 
@@ -66,7 +66,7 @@ startup
 
 ## References
 
-This library is developed in tandem with methods from both past and ongoing works:
+This library is developed in tandem with methods from the following works:
 
 > Luo, Y. (2026). [Fast Time-Varying Exponentiated Convolution Methods for Generative Direction Dependent Reverberation](https://arxiv.org/abs/2609.24809), In AES Show 2026 Nashville. Audio Engineering Society; 2026.pp. 59:1-10.
 >
