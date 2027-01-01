@@ -150,8 +150,9 @@ and is vectorized in the same format as the complex case. In such instances, the
 |[ft_fit_bnd_minphase.m](ft/ft_fit_bnd_minphase.m)| Magnitude bounded minimum phase FIR fit to magnitude targets|
 |[ft_fit_tr.m](ft/ft_fit_tr.m) | Tiknonov regularized least squares FIR fit to complex targets: l2 norm, exponential and circular exponential window, discrete Picard criterion |
 |[ft_fit_sh.m](ft/ft_fit_sh.m)| Tiknonov regularized least squares FIR fit to SH coefficients: l2 norm, exponential and circular exponential window|
-|[ft_fit_tf.m](ft/ft_fit_tf.m) | Transfer function least fitting IIR fit to complex targets: Supports unconstrained, minimum phase, allpass filter types, and pole stabilization options|
-|[ft_fit_tf_pb.m](ft/ft_fit_tf_pb.m) | Transfer function least fitting IIR fit to complex targets via parallel bi-quadratic stabilized form|
+|[ft_fit_tf.m](ft/ft_fit_tf.m) | Transfer function least squares IIR fit to complex targets: Supports unconstrained, minimum phase, allpass filter types, and pole stabilization options|
+|[ft_fit_tf_pb.m](ft/ft_fit_tf_pb.m) | Transfer function least squares IIR fit to complex targets via parallel bi-quadratic stabilized form|
+|[ft_fit_delay.m](ft/ft_fit_delay.m) | Fractional delay least squares fit to phase targets|
 |[ft_freq_wt.m](ft/ft_freq_wt.m) | Generate frequency weightings|
 |[ft_freq_wt_chs.m](ft/ft_freq_wt_chs.m) | Generate multichannel frequency weightings|
 |[ft_tf_minphase.m](ft/ft_tf_minphase.m) | Decompose transfer function coefficients into minimum-phase and all-pass coefficients |

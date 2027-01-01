@@ -56,7 +56,7 @@ function [b, a, err, output] = ft_fit_tf(X, w, N_b, N_a, mode, options)
 %                            HM'    Harmonic mean:   wt_func(x,y) =  1 / (alpha / x + (1 - alpha) / y)
 %                           'BM'    Barycentric mean (inverse CDF interpolation)
 
-% options.wt:           [N x 1]: Frequency weighting, [] for unity
+% options.wt:           [N x 1] Frequency weighting, [] for unity
 % options.alpha:        Scalar, weight update rate between [0, 1]
 % options.epsilon:      Scalar, minimum denominator weighting
 
