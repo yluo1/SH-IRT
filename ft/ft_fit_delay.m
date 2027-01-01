@@ -158,7 +158,7 @@ elseif strcmp(mode, 'match')
 
         [d(m), fval_m, exitflag_m] = fmincon(@(x) f_match_fmincon(x, ph(:, m), w, wt ), d(m), ... 
             [],[],[],[], max(d(m)-1, options.d_lim(1)), min(d(m)+1, options.d_lim(2)), [], options.options_match_fmincon);
-       
+
     end
 
 
@@ -224,7 +224,7 @@ J_reim = [real(J); imag(J)];
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 function [f, grad] = f_match_fmincon(d, ph, w, wt)
-% Match filter objective for lsqnonlin
+% Match filter objective for fmincon
 
 %Input
 %d:             Scalar delay
@@ -243,9 +243,12 @@ arguments
     wt (:,1) double = 1;
 end
 
-d_ph = w * d - ph;
+d_ph = -w * d - ph;
 
 f_corr = cos(d_ph);
-f = wt' * f_corr;
+f = -wt' * f_corr;
 
-grad = wt' * (sin(-d_ph) .* w);
+grad = -wt' * (sin(d_ph) .* w);
+
+%f_ref = sum( bsxfun(@times, real(exp(-1i * w * d) ./ exp(1i * ph)), wt), 1);
+;
