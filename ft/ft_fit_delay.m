@@ -7,10 +7,10 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 % mode = 'radls':    Radian least-squares fits line to unwrapped phase. Requires small spacing between w(m+1), w(m+1)
 %                    min_{a,d} sum_w wt_w *  | a - d * w - unwrap(ph) |^2
 
-% mode = 'cpxls':    Complex least-squares searches grid in span of d_lim, brackets the limits, then performs gradient descent
+% mode = 'cpxls':    Complex least-squares searches grid in span of d_lim, brackets the limits over local candidates, then performs gradient descent
 %                    min_d sum_w wt_w * |H(w, d) - H(w, ph)|^2,    s.t. d_lim(1) <= d <= d_lim(2)
 
-% mode = 'match':    Matched filtering searches grid in span of d_lim, brackets the limits, then performs gradient descent
+% mode = 'match':    Matched filtering searches grid in span of d_lim, brackets the limits over local candidates, then performs gradient descent
 %                    max_d sum_w wt_w * real(H(w, d) / H(w, ph)),  s.t. d_lim(1) <= d <= d_lim(2)
 
 % where wt_w is frequency weighting at w specified in options.wt
@@ -29,6 +29,8 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 %options.enable_disp:   Logical, if true, plot fit and error
 %options.d_lim:         [1 x 2]  Sample delay d limits [min, max]
 %options.Fs:            Sample rate for display
+
+%options.max_cands:     Maximum number of local candidates for gradient descent in mode = {'cpxls', 'match'}
 
 %options.options_cpxls_lsqnonlin    Options struct for mode = 'cpxls', lsqnonlin
 %options.options_match_fmincon:     Options struct for mode = 'match', fmincon
@@ -55,11 +57,11 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 % %wt = ft_freq_wt(w_uni / (2 * pi) * 48000, 'logQuad');
 % wt = [];
 
-% figure; plot(x); grid on; axis tight; 
-
 % [d_radls, err_radls] = ft_fit_delay(ph_uni, w_uni, 'radls', 'wt', wt, 'enable_disp', enable_disp)
 % [d_cpxls, err_cpxls] = ft_fit_delay(ph_uni, w_uni, 'cpxls', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
 % [d_match, err_match] = ft_fit_delay(ph_uni, w_uni, 'match', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
+
+% figure; plot(x); grid on; axis tight;
 
 arguments
 
@@ -72,6 +74,8 @@ arguments
     options.enable_disp (1,1) logical = false;
     options.d_lim (1,2) double {mustBeFinite(options.d_lim)} = [-8192, 8192];
     options.Fs (1,1) double {mustBeNonnegative} = 48000;
+
+    options.max_cands (1,1) double {mustBePositive, mustBeInteger} = 10;
 
     options.options_cpxls_lsqnonlin = optimoptions("lsqnonlin", ...
             Algorithm="interior-point", ...
@@ -128,11 +132,24 @@ elseif strcmp(mode, 'cpxls') % Complex least-squares
             err_grid(n) = sum( bsxfun(@times, abs(H_grid_mn - H_ph(:, m)).^2, wt), 1);
         end
 
-        [~, idx] = min(err_grid);
-        d(m) = d_grid(idx);
+        % Fine-tune over local candidates
+        [~, idx] = sort(err_grid, 'ascend');
+        idx = idx(1:min(N_grid, options.max_cands)); % Candidate indices
 
-        [d(m), ~, fval_m, exitflag_m] = lsqnonlin(@(x) f_cpxls_lsqnonlin(x, H_ph(:, m), w, wt_sqrt ), d(m), max(d(m)-1, options.d_lim(1)), min(d(m)+1, options.d_lim(2)), ... 
-            [],[],[],[],[], options.options_cpxls_lsqnonlin);
+        d(m) = d_grid(idx(1));
+        fval_m = err_grid(idx(1));
+
+        for n = idx
+
+            [d_mn, fval_mn, ~, exitflag_mn] = lsqnonlin(@(x) f_cpxls_lsqnonlin(x, H_ph(:, m), w, wt_sqrt ), d_grid(n), ... 
+                max(d_grid(n)-1, options.d_lim(1)), min(d_grid(n)+1, options.d_lim(2)), [],[],[],[],[], options.options_cpxls_lsqnonlin);            
+
+            if fval_mn < fval_m
+                d(m) = d_mn;
+                fval_m = fval_mn;
+            end
+
+        end
 
     end
 
@@ -146,18 +163,32 @@ elseif strcmp(mode, 'match')
 
     for m = 1:M
         
-        err_grid = zeros(1, N_grid);
+        corr_grid = zeros(1, N_grid);
         for n = 1:N_grid
 
             H_grid_mn = exp(-1i * w * d_grid(n));
-            err_grid(n) = sum( bsxfun(@times, real(H_grid_mn ./ H_ph(:, m)), wt), 1);
+            corr_grid(n) = sum( bsxfun(@times, real(H_grid_mn ./ H_ph(:, m)), wt), 1);
         end
 
-        [~, idx] = max(err_grid);
-        d(m) = d_grid(idx);
+        % Fine-tune over local candidates
+        [~, idx] = sort(corr_grid, 'descend');
+        idx = idx(1:min(N_grid, options.max_cands)); % Candidate indices
 
-        [d(m), fval_m, exitflag_m] = fmincon(@(x) f_match_fmincon(x, ph(:, m), w, wt ), d(m), ... 
-            [],[],[],[], max(d(m)-1, options.d_lim(1)), min(d(m)+1, options.d_lim(2)), [], options.options_match_fmincon);
+        d(m) = d_grid(idx(1));
+        fval_m = corr_grid(idx(1));
+
+        for n = idx
+
+            [d_mn, fval_mn, exitflag_mn] = fmincon(@(x) f_match_fmincon(x, ph(:, m), w, wt ), d_grid(n), ... 
+                [],[],[],[], max(d_grid(n)-1, options.d_lim(1)), min(d_grid(n)+1, options.d_lim(2)), [], options.options_match_fmincon);            
+            fval_mn = -fval_mn; % Maximization
+
+            if fval_mn > fval_m
+                d(m) = d_mn;
+                fval_m = fval_mn;
+            end
+
+        end
 
     end
 
@@ -167,13 +198,11 @@ else
 end
 
 H_d  = exp(-1i * w * d);        %[N x M]
-
 err = sum( bsxfun(@times, abs(H_d - H_ph).^2, wt), 1);
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Plot fitting errors
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
 h_figs = [];
 if options.enable_disp && coder.target("MATLAB")
     
