@@ -45,12 +45,14 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 % Sample usage: Compare delay estimate methods
 
 % rng(4234);
-% N = 1024;
+% N = 512;
+% N_bins = 256;
+% %N_bins = 512;
 % d_ref = 300.5;
 % d_std = 20;
 % W = exp( - ((0:N-1)' - d_ref).^2 / (2 * d_std.^2) );
 % x = randn(N,1) .* W;
-% [X_uni, w_uni] = freqz(x, N);
+% [X_uni, w_uni] = freqz(x, 1, N_bins);
 % ph_uni = angle(X_uni);
 % enable_disp = true;
 
@@ -67,7 +69,7 @@ arguments
 
     ph (:,:) double = 1;
     w (:,1) double = 0;
-    mode (1,:) char {mustBeMember(mode, {'radls', 'cpxls', 'match'} )} = 'radls';
+    mode (1,:) char {mustBeMember(mode, {'radls', 'cpxls', 'match'} )} = 'cpxls';
 
     options.wt (:,1) double {mustBePositive} = [];
 
@@ -114,6 +116,9 @@ if strcmp(mode, 'radls') % Radian least-squares
     % Variable format: x = [a; d];
     x = bsxfun(@times, [ones(N, 1), -w(:)], wt_sqrt) \ bsxfun(@times, unwrap(ph), wt_sqrt);
     d = x(2, :);
+
+    ;
+    %figure; plot(w, rad2deg(unwrap(ph)), 'rx', w, rad2deg([ones(N, 1), -w(:)] * x), 'b-', 'linewidth', 1.5); grid on; axis tight;
 
 elseif strcmp(mode, 'cpxls') % Complex least-squares
     
