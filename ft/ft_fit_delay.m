@@ -5,7 +5,7 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 % Complex phase target:     H(w, ph) = exp(1i * w * ph)
 
 % mode = 'radls':    Radian least-squares fits line to unwrapped phase. Requires small spacing between w(m+1), w(m+1)
-%                    min_{a,d} sum_w wt_w *  | a - d * w - unwrap(ph) |^2
+%                    min_{a,d} sum_w wt_w *  | a - d * w - unwrap(ph)_w |^2
 
 % mode = 'cpxls':    Complex least-squares searches grid in span of d_lim, brackets the limits over local candidates, then performs gradient descent
 %                    min_d sum_w wt_w * |H(w, d) - H(w, ph)|^2,    s.t. d_lim(1) <= d <= d_lim(2)
@@ -46,16 +46,18 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 
 % rng(4234);
 % N = 512;
-% N_bins = 256;
-% %N_bins = 512;
+% N_bins = 512;
 % d_ref = 300.5;
 % d_std = 20;
 % W = exp( - ((0:N-1)' - d_ref).^2 / (2 * d_std.^2) );
 % x = randn(N,1) .* W;
+% figure; plot(x); grid on; axis tight;
+
+% % Uniform frequency
 % [X_uni, w_uni] = freqz(x, 1, N_bins);
 % ph_uni = angle(X_uni);
-% enable_disp = true;
 
+% enable_disp = true;
 % %wt = ft_freq_wt(w_uni / (2 * pi) * 48000, 'logQuad');
 % wt = [];
 
@@ -63,7 +65,16 @@ function [d, err, h_figs] = ft_fit_delay(ph, w, mode, options)
 % [d_cpxls, err_cpxls] = ft_fit_delay(ph_uni, w_uni, 'cpxls', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
 % [d_match, err_match] = ft_fit_delay(ph_uni, w_uni, 'match', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
 
-% figure; plot(x); grid on; axis tight;
+% % log-space frequency
+% w_log = logspace(log10(0.05), log10(pi), N_bins)';
+% [X_log] = freqz(x, 1, w_log);
+% ph_log = angle(X_log);
+% wt = [];
+
+% [d_radls, err_radls] = ft_fit_delay(ph_log, w_log, 'radls', 'wt', wt, 'enable_disp', enable_disp)
+% [d_cpxls, err_cpxls] = ft_fit_delay(ph_log, w_log, 'cpxls', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
+% [d_match, err_match] = ft_fit_delay(ph_log, w_log, 'match', 'wt', wt, 'enable_disp', enable_disp, 'd_lim', [0, 800])
+
 
 arguments
 
@@ -96,6 +107,7 @@ arguments
 end
 
 assert(options.d_lim(1) <= options.d_lim(2), 'options.d_lim must be ascending or equal');
+assert(issorted(w, 'strictascend'), 'w must be ascending');
 
 [N, M] = size(ph);
 assert(N == numel(w), 1, 'size w mismatch N');
@@ -112,7 +124,7 @@ H_ph = exp(1i * ph);            %[N x M]
 
 if strcmp(mode, 'radls') % Radian least-squares
     
-    % min_{a,d} sum_w wt_w * | a - d * w - unwrap(ph) |^2
+    % min_{a,d} sum_w wt_w * | a - d * w - unwrap(ph)_w |^2
     % Variable format: x = [a; d];
     x = bsxfun(@times, [ones(N, 1), -w(:)], wt_sqrt) \ bsxfun(@times, unwrap(ph), wt_sqrt);
     d = x(2, :);
